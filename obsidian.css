@@ -1,0 +1,122 @@
+/* Gridline Theme for Obsidian */
+
+.theme-dark, .theme-light {
+  /* Core surfaces */
+  --background-primary: #080e16;
+  --background-primary-alt: #0e1824;
+  --background-secondary: #05090e;
+  --background-secondary-alt: #03060a;
+  --text-normal: #e2f4fc;
+
+  /* Selection */
+  --text-selection: #1a354d;
+
+  /* Borders & dividers */
+  --background-modifier-border: #1b364c;
+  --background-modifier-border-hover: #2998ff;
+  --background-modifier-border-focus: #00e5ff;
+
+  /* Semantic heading hierarchy */
+  --text-title-h1: #00e5ff;
+  --text-title-h2: #2998ff;
+  --text-title-h3: #ff9e22;
+  --text-title-h4: #00d9a3;
+  --text-title-h5: #b86bff;
+  --text-title-h6: #9ac2d6;
+
+  /* Links and accents */
+  --text-link: #2998ff;
+  --text-accent: #00e5ff;
+  --text-accent-hover: #6ff7ff;
+  --interactive-accent: #00e5ff;
+  --interactive-accent-hover: #6ff7ff;
+  --text-on-accent: #080e16;
+
+  /* Muted text */
+  --text-muted: #9ac2d6;
+  --text-faint: #658da8;
+
+  /* Code */
+  --code-normal: #00e5ff;
+  --code-background: #0e1824;
+
+  /* Errors, warnings, and success */
+  --text-error: #ff4057;
+  --text-error-hover: #ff5c70;
+  --text-warning: #ff9e22;
+  --text-success: #00d9a3;
+
+  /* Tags */
+  --tag-color: #00e5ff;
+  --tag-background: rgba(0, 229, 255, 0.12);
+  --tag-background-hover: rgba(0, 229, 255, 0.22);
+
+  /* Graph */
+  --graph-line: #1b364c;
+  --graph-node: #00e5ff;
+  --graph-node-focused: #ff9e22;
+  --graph-node-tag: #2998ff;
+  --graph-node-attachment: #00d9a3;
+}
+
+/* Headers */
+.cm-header-1, .markdown-rendered h1 { color: var(--text-title-h1); }
+.cm-header-2, .markdown-rendered h2 { color: var(--text-title-h2); }
+.cm-header-3, .markdown-rendered h3 { color: var(--text-title-h3); }
+.cm-header-4, .markdown-rendered h4 { color: var(--text-title-h4); }
+.cm-header-5, .markdown-rendered h5 { color: var(--text-title-h5); }
+.cm-header-6, .markdown-rendered h6 { color: var(--text-title-h6); }
+
+/* Code blocks */
+.markdown-rendered code {
+  color: #00e5ff;
+  background-color: #0e1824;
+}
+
+.markdown-rendered pre {
+  background-color: #05090e;
+  border: 1px solid #1b364c;
+}
+
+/* Syntax highlighting */
+.cm-s-obsidian span.cm-keyword { color: #b86bff; }
+.cm-s-obsidian span.cm-string { color: #00d9a3; }
+.cm-s-obsidian span.cm-number { color: #ff9e22; }
+.cm-s-obsidian span.cm-comment { color: #658da8; font-style: italic; }
+.cm-s-obsidian span.cm-operator { color: #00e5ff; }
+.cm-s-obsidian span.cm-def { color: #2998ff; }
+
+/* Links */
+.markdown-rendered a {
+  color: var(--text-link);
+}
+
+.markdown-rendered a:hover {
+  color: var(--text-accent-hover);
+}
+
+/* Blockquotes */
+.markdown-rendered blockquote {
+  border-left: 2px solid #00e5ff;
+  background-color: rgba(14, 24, 36, 0.6);
+}
+
+/* Active elements */
+.workspace-leaf.mod-active .workspace-leaf-header-title {
+  color: var(--interactive-accent);
+}
+
+.nav-file-title.is-active {
+  color: var(--interactive-accent);
+  background-color: rgba(0, 229, 255, 0.1);
+}
+
+/* Search results */
+.search-result-file-title {
+  color: var(--interactive-accent);
+}
+
+.search-result-file-matched-text {
+  background-color: rgba(255, 158, 34, 0.25);
+  color: #ffc259;
+}

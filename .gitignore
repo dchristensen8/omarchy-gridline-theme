@@ -1,0 +1,20 @@
+# Compiled binaries & build artifacts
+*.so
+*.o
+*.d
+*.a
+*.out
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.swo
+.*.swp
+*.bak
+*.tmp
+
+# Python cache
+__pycache__/
+*.py[cod]

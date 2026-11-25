@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "gridline.spark",
+  "name": "Gridline Spark",
+  "version": "1.0.0",
+  "author": "dchristensen8",
+  "license": "MIT",
+  "description": "Live tuning popover for Gridline Spark",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Gridline Spark",
+    "description": "Live tuning popover for Gridline Spark",
+    "category": "Theme",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

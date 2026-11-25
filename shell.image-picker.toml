@@ -1,0 +1,5 @@
+text                    = "#e2f4fc"
+selected-border         = "#00e5ff"
+selected-border-alpha   = 1.0
+unselected-border       = "#1b364c"
+unselected-border-alpha = 0.55

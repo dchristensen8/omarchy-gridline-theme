@@ -1,0 +1,5 @@
+background       = "#0e1824"
+background-alpha = 0.97
+text             = "#e2f4fc"
+border           = "rgba(00e5ffcc) rgba(0088cccc) 45deg"
+border-alpha     = 1.0

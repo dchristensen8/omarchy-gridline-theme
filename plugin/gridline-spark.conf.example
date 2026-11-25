@@ -1,0 +1,112 @@
+# Gridline Spark — Hyprland Plugin Configuration
+#
+# Copy this file to:
+#   ~/.config/omarchy/gridline-spark.conf
+#
+# Settings in this file are applied automatically after theme switches and
+# override both the compiled defaults and the per-theme color presets.
+# Format: key = value  (lines starting with # are comments)
+
+# ---------------------------------------------------------------------------
+# Motion & Count
+# ---------------------------------------------------------------------------
+
+# Seconds per full perimeter lap.
+# Valid range: 0.5 .. 120.0  (default: 11.0)
+lap_seconds = 11.0
+
+# Travel direction around the window border.
+# Valid values: 1 (clockwise) or -1 (counter-clockwise)  (default: 1)
+direction = 1
+
+# Number of evenly spaced spark runners travelling simultaneously.
+# Valid range: 1 .. 4  (default: 1)
+spark_count = 1
+
+# Animation refresh cadence in frames per second.
+# Valid range: 15 .. 144  (default: 60)
+fps = 60
+
+# ---------------------------------------------------------------------------
+# Comet & Color
+# ---------------------------------------------------------------------------
+
+# Primary comet tail RGB color near the spark head.
+# Theme presets set this automatically:
+#   gridline: 0x00e5ff | gridline-crimson: 0xff2e4c | gridline-solar: 0xff9e22
+# Format: 0xRRGGBB  (default: 0x00e5ff)
+# color = 0x00e5ff
+
+# Secondary tail-end RGB color for dual-tone drop-off.
+# Theme presets set this automatically:
+#   gridline: 0x0055aa | gridline-crimson: 0x8a1024 | gridline-solar: 0x8f4700
+# Format: 0xRRGGBB  (default: 0x0055aa)
+# secondary_color = 0x0055aa
+
+# Spark head core RGB color.
+# Theme presets set this automatically:
+#   gridline: 0xf2faff | gridline-crimson: 0xfff5f7 | gridline-solar: 0xfffaf0
+# Format: 0xRRGGBB  (default: 0xf2faff)
+# head_color = 0xf2faff
+
+# Master alpha multiplier applied to both the comet and outer glow.
+# Valid range: 0.0 .. 1.0  (default: 1.0)
+opacity = 1.0
+
+# Comet tail length as a fraction of the total window perimeter.
+# Valid range: 0.02 .. 0.85  (default: 0.18)
+tail_fraction = 0.18
+
+# Exponential alpha drop-off curve along the comet tail (higher = sharper fade).
+# Valid range: 0.5 .. 5.0  (default: 1.85)
+tail_falloff = 1.85
+
+# Length of the bright spark head core in logical pixels (clamped to <= 50% of tail).
+# Valid range: 2.0 .. 40.0  (default: 8.0)
+head_length = 8.0
+
+# Number of straight-edge gradient subdivisions per runner.
+# Valid range: 16 .. 96  (default: 48)
+segments = 48
+
+# ---------------------------------------------------------------------------
+# Outer Glow / Bloom Halo
+# ---------------------------------------------------------------------------
+
+# Enable the soft outward bloom halo extending beyond the window border.
+# Valid values: true / false  (default: true)
+glow_enabled = true
+
+# Outward bloom reach in logical pixels beyond the outer border edge.
+# Valid range: 0.0 .. 24.0  (default: 10.0)
+glow_radius = 10.0
+
+# Peak alpha multiplier for the outer bloom layers.
+# Valid range: 0.0 .. 1.0  (default: 0.45)
+glow_intensity = 0.45
+
+# Longitudinal bloom span along the perimeter as a fraction of total perimeter.
+# Valid range: 0.02 .. 0.5  (default: 0.14)
+glow_length = 0.14
+
+# Number of concentric non-overlapping outward bloom shells on straight edges.
+# Valid range: 1 .. 6  (default: 4)
+glow_layers = 4
+
+# ---------------------------------------------------------------------------
+# Window Behavior
+# ---------------------------------------------------------------------------
+
+# Restrict spark rendering to the active focused window.
+# Set to false to also render dimmed sparks on inactive windows.
+# Valid values: true / false  (default: true)
+active_only = true
+
+# Alpha multiplier for inactive windows when active_only = false.
+# Valid range: 0.0 .. 1.0  (default: 0.30)
+inactive_opacity = 0.30
+
+# Hide the spark and pause border damage on true fullscreen windows (FSMODE_FULLSCREEN).
+# Maximized tiled windows are unaffected.
+# Valid values: true / false  (default: true)
+hide_fullscreen = true

@@ -1,0 +1,99 @@
+/* Gridline Crimson Theme for Obsidian */
+
+.theme-dark, .theme-light {
+  /* Core colors */
+  --background-primary: #0b070a;
+  --background-primary-alt: #070407;
+  --background-secondary: #070407;
+  --background-secondary-alt: #040204;
+  --text-normal: #fce8ec;
+
+  /* Selection colors */
+  --text-selection: #3d1522;
+
+  /* Border color */
+  --background-modifier-border: #421c28;
+
+  /* Semantic heading colors */
+  --text-title-h1: #ff2e4c;
+  --text-title-h2: #ff7a45;
+  --text-title-h3: #ffb84d;
+  --text-title-h4: #00e5ff;
+  --text-title-h5: #4da6ff;
+  --text-title-h6: #e066ff;
+
+  /* Links and accents */
+  --text-link: #00e5ff;
+  --text-accent: #ff2e4c;
+  --text-accent-hover: #ff667d;
+  --interactive-accent: #ff2e4c;
+  --interactive-accent-hover: #ff7a45;
+
+  /* Muted text */
+  --text-muted: #d4a6b2;
+  --text-faint: #9e6b7a;
+
+  /* Code */
+  --code-normal: #00e5ff;
+
+  /* Errors and success */
+  --text-error: #ff2e4c;
+  --text-error-hover: #ff667d;
+  --text-success: #1ce09f;
+
+  /* Tags */
+  --tag-color: #00e5ff;
+  --tag-background: #160e14;
+
+  /* Graph */
+  --graph-line: #421c28;
+  --graph-node: #ff2e4c;
+  --graph-node-focused: #00e5ff;
+  --graph-node-tag: #ff7a45;
+  --graph-node-attachment: #1ce09f;
+}
+
+/* Headers */
+.cm-header-1, .markdown-rendered h1 { color: var(--text-title-h1); }
+.cm-header-2, .markdown-rendered h2 { color: var(--text-title-h2); }
+.cm-header-3, .markdown-rendered h3 { color: var(--text-title-h3); }
+.cm-header-4, .markdown-rendered h4 { color: var(--text-title-h4); }
+.cm-header-5, .markdown-rendered h5 { color: var(--text-title-h5); }
+.cm-header-6, .markdown-rendered h6 { color: var(--text-title-h6); }
+
+/* Code blocks */
+.markdown-rendered code {
+  color: #00e5ff;
+}
+
+/* Syntax highlighting */
+.cm-s-obsidian span.cm-keyword { color: #ff2e4c; }
+.cm-s-obsidian span.cm-string { color: #1ce09f; }
+.cm-s-obsidian span.cm-number { color: #ffb84d; }
+.cm-s-obsidian span.cm-comment { color: #9e6b7a; }
+.cm-s-obsidian span.cm-operator { color: #00e5ff; }
+.cm-s-obsidian span.cm-def { color: #4da6ff; }
+
+/* Links */
+.markdown-rendered a {
+  color: var(--text-link);
+}
+
+/* Blockquotes */
+.markdown-rendered blockquote {
+  border-left-color: #ff2e4c;
+}
+
+/* Active elements */
+.workspace-leaf.mod-active .workspace-leaf-header-title {
+  color: var(--interactive-accent);
+}
+
+.nav-file-title.is-active {
+  color: var(--interactive-accent);
+}
+
+/* Search results */
+.search-result-file-title {
+  color: var(--interactive-accent);
+}

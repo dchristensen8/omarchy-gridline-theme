@@ -1,0 +1,95 @@
+# Gridline telemetry theme for btop
+
+# Main background, empty for terminal default, need to be empty if you want transparent background
+theme[main_bg]="#080e16"
+
+# Main text color
+theme[main_fg]="#e2f4fc"
+
+# Title color for boxes
+theme[title]="#f2faff"
+
+# Highlight color for keyboard shortcuts
+theme[hi_fg]="#00e5ff"
+
+# Background color of selected item in processes box
+theme[selected_bg]="#1a354d"
+
+# Foreground color of selected item in processes box
+theme[selected_fg]="#6ff7ff"
+
+# Color of inactive/disabled text
+theme[inactive_fg]="#658da8"
+
+# Color of text appearing on top of graphs, i.e uptime and current network graph scaling
+theme[graph_text]="#9ac2d6"
+
+# Background color of the percentage meters
+theme[meter_bg]="#142334"
+
+# Misc colors for processes box including mini cpu graphs, details memory graph and details status text
+theme[proc_misc]="#00e5ff"
+
+# CPU, Memory, Network, Proc box outline colors (Cyan / Azure / Solar Amber / Signal Crimson)
+theme[cpu_box]="#00e5ff"
+theme[mem_box]="#2998ff"
+theme[net_box]="#ff9e22"
+theme[proc_box]="#ff4057"
+
+# Box divider line and small boxes line color
+theme[div_line]="#1b364c"
+
+# Temperature graph color (Electric Cyan -> Solar Amber -> Signal Crimson)
+theme[temp_start]="#00e5ff"
+theme[temp_mid]="#ff9e22"
+theme[temp_end]="#ff4057"
+
+# CPU graph colors (Electric Cyan -> Grid Azure -> Solar Amber)
+theme[cpu_start]="#00e5ff"
+theme[cpu_mid]="#2998ff"
+theme[cpu_end]="#ff9e22"
+
+# Mem/Disk free meter (Grid Emerald -> Electric Cyan -> Cyan Core Glow)
+theme[free_start]="#00d9a3"
+theme[free_mid]="#00e5ff"
+theme[free_end]="#6ff7ff"
+
+# Mem/Disk cached meter (Deep Azure -> Grid Azure -> Vector Blue)
+theme[cached_start]="#0088cc"
+theme[cached_mid]="#2998ff"
+theme[cached_end]="#66b8ff"
+
+# Mem/Disk available meter (Electric Cyan -> Grid Emerald -> Signal Mint)
+theme[available_start]="#00e5ff"
+theme[available_mid]="#00d9a3"
+theme[available_end]="#45f7c6"
+
+# Mem/Disk used meter (Grid Azure -> Solar Amber -> Signal Crimson)
+theme[used_start]="#2998ff"
+theme[used_mid]="#ff9e22"
+theme[used_end]="#ff4057"
+
+# Download graph colors (Electric Cyan -> Grid Azure -> Vector Blue)
+theme[download_start]="#00e5ff"
+theme[download_mid]="#2998ff"
+theme[download_end]="#66b8ff"
+
+# Upload graph colors (Solar Amber -> Solar Gold -> Signal Crimson)
+theme[upload_start]="#ff9e22"
+theme[upload_mid]="#ffc259"
+theme[upload_end]="#ff4057"
+
+# Process box color gradient for threads, mem and cpu usage (Cyan -> Azure -> Solar Amber)
+theme[process_start]="#00e5ff"
+theme[process_mid]="#2998ff"
+theme[process_end]="#ff9e22"
+
+# Graph gradient colors (spectrum shades from Grid Void to Pure Ice)
+theme[gradient_color_0]="#080e16"
+theme[gradient_color_1]="#0e1824"
+theme[gradient_color_2]="#1a354d"
+theme[gradient_color_3]="#658da8"
+theme[gradient_color_4]="#9ac2d6"
+theme[gradient_color_5]="#e2f4fc"
+theme[gradient_color_6]="#6ff7ff"
+theme[gradient_color_7]="#f2faff"

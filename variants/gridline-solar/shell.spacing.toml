@@ -1,0 +1,5 @@
+scale = 1.0
+scale-with-font = true
+control-gap = 8
+panel-padding = 16
+popup-padding = 12

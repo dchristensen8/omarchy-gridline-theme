@@ -1,0 +1,10 @@
+background       = "#05090e"
+background-alpha = 0.96
+text             = "#e2f4fc"
+text-error       = "#ff4057"
+border           = "rgba(00e5ffee) rgba(ff9e22ee) 45deg"
+border-error     = "#ff4057"
+border-alpha     = 1.0
+scrim            = "#03060a"
+scrim-alpha      = 0.65
+accent           = "#ff9e22"
