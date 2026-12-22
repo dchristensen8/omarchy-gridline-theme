@@ -22,9 +22,15 @@
 #include <src/desktop/view/Window.hpp>
 #endif
 #include <src/event/EventBus.hpp>
+#include <src/managers/SessionLockManager.hpp>
 #include <src/managers/eventLoop/EventLoopManager.hpp>
 #include <src/managers/eventLoop/EventLoopTimer.hpp>
 #include <src/managers/fullscreen/FullscreenController.hpp>
+#if __has_include(<src/output/Monitor.hpp>)
+#include <src/output/Monitor.hpp>
+#else
+#include <src/helpers/Monitor.hpp>
+#endif
 #include <src/plugins/PluginAPI.hpp>
 #include <src/render/Renderer.hpp>
 #include <src/render/decorations/IHyprWindowDecoration.hpp>
@@ -67,8 +73,10 @@ SP<CEventLoopTimer> g_pAnimTimer;
 CHyprSignalListener g_openWindowListener;
 CHyprSignalListener g_configReloadListener;
 CHyprSignalListener g_fullscreenListener;
+CHyprSignalListener g_sessionUnlockListener;
 PHLWINDOWREF        g_lastActiveWindow;
 bool                g_lastActiveOnly = true;
+bool                g_lastMuted      = false;
 
 const auto g_startTime = std::chrono::steady_clock::now();
 
@@ -107,6 +115,21 @@ inline bool winIsVisible(const PHLWINDOW& w) {
 #else
     return w->visible();
 #endif
+}
+
+inline bool isSessionLocked() {
+    return g_pSessionLockManager && g_pSessionLockManager->isSessionLocked();
+}
+
+inline bool isDisplayOffOrInactive() {
+    return !g_pCompositor || !g_pCompositor->m_dpmsStateOn || !g_pCompositor->m_sessionActive;
+}
+
+inline bool isWindowMonitorDpmsOn(const PHLWINDOW& w) {
+    if (!w)
+        return false;
+    const auto mon = w->m_monitor.lock();
+    return mon && mon->m_dpmsStatus;
 }
 
 struct SRGB {
@@ -182,8 +205,14 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
     void updateWindow(PHLWINDOW) override {}
 
     void damageBorder() {
+        if (isSessionLocked() || isDisplayOffOrInactive())
+            return;
+
         const auto PWINDOW = m_pWindow.lock();
         if (!g_pHyprRenderer || !PWINDOW || !Desktop::View::validMapped(PWINDOW))
+            return;
+
+        if (!isWindowMonitorDpmsOn(PWINDOW))
             return;
 
         const int B    = winBorderSize(PWINDOW);
@@ -223,6 +252,9 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
     void draw(PHLMONITOR pMonitor, float const& a) override {
 #endif
         if (!g_bRunning || !pMonitor || !g_pHyprRenderer)
+            return;
+
+        if (isSessionLocked() || isDisplayOffOrInactive() || !pMonitor->m_dpmsStatus)
             return;
 
         const auto PWINDOW = m_pWindow.lock();
@@ -944,6 +976,29 @@ void onAnimTimer(SP<CEventLoopTimer> self, void*) {
 
     const int fps        = g_pFps ? std::clamp(static_cast<int>(g_pFps->value()), 15, 144) : 60;
     const int intervalMs = std::max(1, static_cast<int>(std::lround(1000.0 / static_cast<double>(fps))));
+
+    // Pause animation damage while the session is locked, VT is inactive, or
+    // displays are in DPMS off — continuous damageBox() calls keep scheduling
+    // frames and prevent monitors from staying asleep on the lock screen.
+    if (isSessionLocked() || isDisplayOffOrInactive()) {
+        if (self)
+            self->updateTimeout(std::chrono::milliseconds(500));
+        return;
+    }
+
+    const float cfgOpacity = g_pOpacity ? std::clamp(g_pOpacity->value(), 0.0f, 1.0f) : 1.0f;
+    const bool  isMuted    = cfgOpacity <= 0.005f;
+    if (isMuted) {
+        if (!g_lastMuted) {
+            g_lastMuted = true;
+            damageAllDecos();
+        }
+        if (self)
+            self->updateTimeout(std::chrono::milliseconds(250));
+        return;
+    }
+    g_lastMuted = false;
+
     if (self)
         self->updateTimeout(std::chrono::milliseconds(intervalMs));
 
@@ -966,7 +1021,7 @@ void onAnimTimer(SP<CEventLoopTimer> self, void*) {
 
         g_lastActiveWindow = PWINDOW;
 
-        if (PWINDOW && Desktop::View::validMapped(PWINDOW) && winIsVisible(PWINDOW) && winBorderSize(PWINDOW) > 0) {
+        if (PWINDOW && Desktop::View::validMapped(PWINDOW) && winIsVisible(PWINDOW) && winBorderSize(PWINDOW) > 0 && isWindowMonitorDpmsOn(PWINDOW)) {
             if (!(hideFS && isWindowTrueFullscreen(PWINDOW)))
                 damageWindowByPtr(PWINDOW);
         }
@@ -977,7 +1032,7 @@ void onAnimTimer(SP<CEventLoopTimer> self, void*) {
             if (!d)
                 continue;
             const auto w = d->window();
-            if (!w || !Desktop::View::validMapped(w) || !winIsVisible(w) || winBorderSize(w) <= 0)
+            if (!w || !Desktop::View::validMapped(w) || !winIsVisible(w) || winBorderSize(w) <= 0 || !isWindowMonitorDpmsOn(w))
                 continue;
             if (hideFS && isWindowTrueFullscreen(w))
                 continue;
@@ -998,6 +1053,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     PHANDLE          = handle;
     g_bRunning       = true;
     g_lastActiveOnly = true;
+    g_lastMuted      = false;
 
     // Motion & Count
     g_pLapSeconds = Config::Values::makeConfigValue<Config::Values::CFloatValue>(
@@ -1080,8 +1136,18 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     if (const auto& bus = Event::bus()) {
         g_openWindowListener   = bus->m_events.window.open.listen([](PHLWINDOW w) { attachDecoration(w); });
-        g_configReloadListener = bus->m_events.config.reloaded.listen([]() { damageAllDecos(); });
+        g_configReloadListener = bus->m_events.config.reloaded.listen([]() {
+            if (g_bRunning && !isSessionLocked() && !isDisplayOffOrInactive())
+                damageAllDecos();
+        });
         g_fullscreenListener   = bus->m_events.window.fullscreen.listen([](PHLWINDOW w) { damageWindowByPtr(w); });
+    }
+
+    if (g_pSessionLockManager) {
+        g_sessionUnlockListener = g_pSessionLockManager->m_events.unlock.listen([]() {
+            if (g_bRunning && g_pAnimTimer)
+                g_pAnimTimer->updateTimeout(std::chrono::milliseconds(16));
+        });
     }
 
     if (g_pEventLoopManager) {
@@ -1107,6 +1173,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_openWindowListener.reset();
     g_configReloadListener.reset();
     g_fullscreenListener.reset();
+    g_sessionUnlockListener.reset();
 
     damageAllDecos();
     g_lastActiveWindow.reset();
