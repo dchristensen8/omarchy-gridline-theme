@@ -12,8 +12,13 @@
 #include <src/desktop/state/FocusState.hpp>
 #include <src/desktop/state/WindowState.hpp>
 #if __has_include(<src/desktop/view/window/Window.hpp>)
+#define GRIDLINE_HYPRLAND_057 1
 #include <src/desktop/view/window/Window.hpp>
+#include <src/desktop/view/window/WindowPresentation.hpp>
+#include <src/render/Context.hpp>
+#include <src/render/WindowRenderPresentation.hpp>
 #else
+#define GRIDLINE_HYPRLAND_057 0
 #include <src/desktop/view/Window.hpp>
 #endif
 #include <src/event/EventBus.hpp>
@@ -69,6 +74,40 @@ const auto g_startTime = std::chrono::steady_clock::now();
 
 class CGridlineSparkDeco;
 std::vector<CGridlineSparkDeco*> g_decos;
+
+inline int winBorderSize(const PHLWINDOW& w) {
+#if GRIDLINE_HYPRLAND_057
+    return w->presentation().borderSize();
+#else
+    return w->getRealBorderSize();
+#endif
+}
+
+inline double winRounding(const PHLWINDOW& w) {
+#if GRIDLINE_HYPRLAND_057
+    return static_cast<double>(w->presentation().rounding());
+#else
+    return static_cast<double>(w->rounding());
+#endif
+}
+
+inline double winRoundingPower(const PHLWINDOW& w) {
+#if GRIDLINE_HYPRLAND_057
+    return static_cast<double>(w->presentation().roundingPower());
+#else
+    return static_cast<double>(w->roundingPower());
+#endif
+}
+
+inline bool winIsVisible(const PHLWINDOW& w) {
+    if (w->isHidden())
+        return false;
+#if GRIDLINE_HYPRLAND_057
+    return w->presentation().renderPresentation().alphaVisible;
+#else
+    return w->visible();
+#endif
+}
 
 struct SRGB {
     float r;
@@ -147,7 +186,7 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
         if (!g_pHyprRenderer || !PWINDOW || !Desktop::View::validMapped(PWINDOW))
             return;
 
-        const int B    = PWINDOW->getRealBorderSize();
+        const int B    = winBorderSize(PWINDOW);
         const int effB = std::max(B, m_lastBorderSize);
         if (effB <= 0) {
             m_lastBorderSize = 0;
@@ -161,7 +200,7 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
         m_lastDamagePad     = curPad;
 
         const CBox   wb  = PWINDOW->getWindowMainSurfaceBox();
-        const double rIn = std::clamp(static_cast<double>(PWINDOW->rounding()), 0.0, std::min(wb.w, wb.h) * 0.5);
+        const double rIn = std::clamp(winRounding(PWINDOW), 0.0, std::min(wb.w, wb.h) * 0.5);
         const double bx  = wb.x - effB - pad;
         const double by  = wb.y - effB - pad;
         const double bw  = wb.w + 2.0 * (effB + pad);
@@ -178,7 +217,11 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
         damageBorder();
     }
 
+#if GRIDLINE_HYPRLAND_057
+    void draw(Render::CRenderContext& ctx, PHLMONITOR pMonitor, float const& a, const Render::SWindowRenderPresentation& presentation) override {
+#else
     void draw(PHLMONITOR pMonitor, float const& a) override {
+#endif
         if (!g_bRunning || !pMonitor || !g_pHyprRenderer)
             return;
 
@@ -186,8 +229,13 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
         if (!PWINDOW || !Desktop::View::validMapped(PWINDOW))
             return;
 
+#if GRIDLINE_HYPRLAND_057
+        if (PWINDOW->isHidden() || !presentation.alphaVisible)
+            return;
+#else
         if (!PWINDOW->visible() || PWINDOW->isHidden())
             return;
+#endif
 
         const bool hideFS = g_pHideFullscreen ? g_pHideFullscreen->value() : true;
         if (hideFS && isWindowTrueFullscreen(PWINDOW))
@@ -203,12 +251,17 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
         if (inactiveMult <= 0.005f)
             return;
 
-        const int B = PWINDOW->getRealBorderSize();
+        const int B = winBorderSize(PWINDOW);
         if (B <= 0)
             return;
 
         const float cfgOpacity  = g_pOpacity ? std::clamp(g_pOpacity->value(), 0.0f, 1.0f) : 1.0f;
-        const float masterAlpha = a * PWINDOW->effectiveAlpha() * cfgOpacity * inactiveMult;
+#if GRIDLINE_HYPRLAND_057
+        const float effAlpha    = presentation.alpha;
+#else
+        const float effAlpha    = PWINDOW->effectiveAlpha();
+#endif
+        const float masterAlpha = a * effAlpha * cfgOpacity * inactiveMult;
         if (masterAlpha <= 0.005f)
             return;
 
@@ -218,8 +271,8 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
         const double oy    = wb.y - b;
         const double ow    = wb.w + 2.0 * b;
         const double oh    = wb.h + 2.0 * b;
-        const double rIn   = std::clamp(static_cast<double>(PWINDOW->rounding()), 0.0, std::min(wb.w, wb.h) * 0.5);
-        const double rPow  = std::max(1.0, static_cast<double>(PWINDOW->roundingPower()));
+        const double rIn   = std::clamp(winRounding(PWINDOW), 0.0, std::min(wb.w, wb.h) * 0.5);
+        const double rPow  = std::max(1.0, winRoundingPower(PWINDOW));
         const double scale = pMonitor->m_scale;
 
         constexpr double kHalfPi = 1.5707963267948966;
@@ -399,7 +452,11 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
 
             CBox box{lx, ly, lw, lh};
             box.translate(-pMonitor->m_position).scale(scale);
+#if GRIDLINE_HYPRLAND_057
+            ctx.m_data.renderModif.applyToBox(box);
+#else
             g_pHyprRenderer->m_renderData.renderModif.applyToBox(box);
+#endif
             box.round();
 
             if (box.w <= 0.0 || box.h <= 0.0)
@@ -409,7 +466,11 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
             data.box   = box;
             data.color = col;
             data.round = 0;
+#if GRIDLINE_HYPRLAND_057
+            (ctx.m_currentPass ? *ctx.m_currentPass : ctx.m_pass).add(makeUnique<CRectPassElement>(data));
+#else
             g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(data));
+#endif
         };
 
         auto emitPhysRect = [&](double px, double py, double pw, double ph, const CHyprColor& col) {
@@ -417,7 +478,11 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
                 return;
 
             CBox pixBox{px, py, pw, ph};
+#if GRIDLINE_HYPRLAND_057
+            ctx.m_data.renderModif.applyToBox(pixBox);
+#else
             g_pHyprRenderer->m_renderData.renderModif.applyToBox(pixBox);
+#endif
             pixBox.round();
             if (pixBox.w <= 0.0 || pixBox.h <= 0.0)
                 return;
@@ -426,7 +491,11 @@ class CGridlineSparkDeco : public IHyprWindowDecoration {
             data.box   = pixBox;
             data.color = col;
             data.round = 0;
+#if GRIDLINE_HYPRLAND_057
+            (ctx.m_currentPass ? *ctx.m_currentPass : ctx.m_pass).add(makeUnique<CRectPassElement>(data));
+#else
             g_pHyprRenderer->m_renderPass.add(makeUnique<CRectPassElement>(data));
+#endif
         };
 
         auto emitStraightCometSpan = [&](double s0, double s1, const CHyprColor& col) {
@@ -852,12 +921,21 @@ void attachDecoration(PHLWINDOW pWindow) {
     if (!pWindow || !PHANDLE)
         return;
 
+#if GRIDLINE_HYPRLAND_057
+    for (const auto& d : pWindow->presentation().decorations()) {
+        if (d && d->getDisplayName() == "GridlineSpark")
+            return;
+    }
+
+    HyprlandAPI::addWindowDecoration(PHANDLE, pWindow, makeShared<CGridlineSparkDeco>(pWindow));
+#else
     for (const auto& d : pWindow->m_windowDecorations) {
         if (d && d->getDisplayName() == "GridlineSpark")
             return;
     }
 
     HyprlandAPI::addWindowDecoration(PHANDLE, pWindow, makeUnique<CGridlineSparkDeco>(pWindow));
+#endif
 }
 
 void onAnimTimer(SP<CEventLoopTimer> self, void*) {
@@ -888,7 +966,7 @@ void onAnimTimer(SP<CEventLoopTimer> self, void*) {
 
         g_lastActiveWindow = PWINDOW;
 
-        if (PWINDOW && Desktop::View::validMapped(PWINDOW) && PWINDOW->visible() && !PWINDOW->isHidden() && PWINDOW->getRealBorderSize() > 0) {
+        if (PWINDOW && Desktop::View::validMapped(PWINDOW) && winIsVisible(PWINDOW) && winBorderSize(PWINDOW) > 0) {
             if (!(hideFS && isWindowTrueFullscreen(PWINDOW)))
                 damageWindowByPtr(PWINDOW);
         }
@@ -899,7 +977,7 @@ void onAnimTimer(SP<CEventLoopTimer> self, void*) {
             if (!d)
                 continue;
             const auto w = d->window();
-            if (!w || !Desktop::View::validMapped(w) || !w->visible() || w->isHidden() || w->getRealBorderSize() <= 0)
+            if (!w || !Desktop::View::validMapped(w) || !winIsVisible(w) || winBorderSize(w) <= 0)
                 continue;
             if (hideFS && isWindowTrueFullscreen(w))
                 continue;
