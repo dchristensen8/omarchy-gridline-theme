@@ -11,7 +11,11 @@
 #include <src/config/values/ConfigValues.hpp>
 #include <src/desktop/state/FocusState.hpp>
 #include <src/desktop/state/WindowState.hpp>
+#if __has_include(<src/desktop/view/window/Window.hpp>)
+#include <src/desktop/view/window/Window.hpp>
+#else
 #include <src/desktop/view/Window.hpp>
+#endif
 #include <src/event/EventBus.hpp>
 #include <src/managers/eventLoop/EventLoopManager.hpp>
 #include <src/managers/eventLoop/EventLoopTimer.hpp>
