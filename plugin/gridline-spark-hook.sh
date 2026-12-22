@@ -9,6 +9,7 @@ PLUGIN_PATH="${GRIDLINE_SPARK_SO:-$HOME/.local/lib/gridline/gridline-spark.so}"
 STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/gridline-spark.loaded-path"
 USER_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/gridline-spark.conf"
 LOOKNFEEL_LUA="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/looknfeel.lua"
+CURRENT_THEME_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme"
 
 command -v hyprctl >/dev/null 2>&1 || exit 0
 
@@ -54,17 +55,18 @@ apply_user_overrides() {
   if [[ -f "$USER_CONF" ]]; then
     local line="" key="" val=""
     while IFS= read -r line || [[ -n "$line" ]]; do
-      # Strip inline comments and trim leading/trailing whitespace
-      line="${line%%#*}"
+      # Skip full-line comments and blank lines; strip inline comments only after whitespace
+      # so manual '#RRGGBB' color values after '=' are preserved.
       line="${line#"${line%%[![:space:]]*}"}"
       line="${line%"${line##*[![:space:]]}"}"
-      [[ -z "$line" || "$line" != *=* ]] && continue
+      [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
 
       key="${line%%=*}"
       val="${line#*=}"
       key="${key#"${key%%[![:space:]]*}"}"
       key="${key%"${key##*[![:space:]]}"}"
       val="${val#"${val%%[![:space:]]*}"}"
+      val="${val%%[[:space:]]#*}"
       val="${val%"${val##*[![:space:]]}"}"
 
       [[ -z "$key" || -z "$val" ]] && continue
@@ -117,15 +119,38 @@ load_and_apply_palette() {
   apply_user_overrides
 }
 
+# Resolve active palette from colors.toml or gridline-spark.conf
+resolve_active_colors() {
+  local prim="0x00e5ff"
+  local sec="0x0055aa"
+  local head="0xf2faff"
+
+  # If colors.toml exists, read semantic accent
+  if [[ -f "$CURRENT_THEME_DIR/colors.toml" ]] && command -v omarchy-theme-color >/dev/null 2>&1; then
+    local acc=""
+    acc="$(omarchy-theme-color --file "$CURRENT_THEME_DIR/colors.toml" accent 2>/dev/null || true)"
+    if [[ -n "$acc" && "$acc" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+      prim="0x${acc#\#}"
+    fi
+  fi
+
+  # If gridline-spark.conf defines color, it overrides (supports both 0xRRGGBB and #RRGGBB)
+  if [[ -f "$USER_CONF" ]]; then
+    local c=""
+    c="$(awk -F= '/^[[:space:]]*color[[:space:]]*=/ { v=$2; sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+#.*$/, "", v); sub(/[[:space:]]+$/, "", v); print v }' "$USER_CONF" 2>/dev/null | tail -n 1 || true)"
+    if [[ "$c" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+      prim="0x${c#\#}"
+    elif [[ "$c" =~ ^0[xX][0-9a-fA-F]{6}$ ]]; then
+      prim="$c"
+    fi
+  fi
+
+  load_and_apply_palette "$prim" "$sec" "$head"
+}
+
 case "$THEME_NAME" in
-  gridline)
-    load_and_apply_palette "0x00e5ff" "0x0055aa" "0xf2faff"
-    ;;
-  gridline-crimson)
-    load_and_apply_palette "0xff2e4c" "0x8a1024" "0xfff5f7"
-    ;;
-  gridline-solar)
-    load_and_apply_palette "0xff9e22" "0x8f4700" "0xfffaf0"
+  gridline|gridline-crimson|gridline-solar)
+    resolve_active_colors
     ;;
   *)
     if is_loaded; then

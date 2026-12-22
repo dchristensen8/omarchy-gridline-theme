@@ -1,63 +1,60 @@
-# Gridline — Omarchy 4 Theme Pack
+# Gridline v2.0 — Dynamic Adaptive Theme for Omarchy 4
 
-An immersive, daily-driver **Gridline** theme pack for **Omarchy 4**, combining a deep obsidian-blue void, high-voltage vector optics, machined wireframe geometry, and a custom native Hyprland C++23 border-spark plugin (`gridline-spark.so`).
+An immersive, daily-driver **Gridline** theme for **Omarchy 4**, combining a deep obsidian void, high-voltage vector optics, live full-spectrum color adaptation, smooth HSL wallpaper crossfading, a native Hyprland C++23 border-spark plugin (`gridline-spark.so`), and the **Gridline Control Center** Quickshell bar widget (`gridline.spark`).
 
-Every foreground and accent color is tuned for high-legibility daily coding (WCAG 2.1 AA/AAA on the Grid Void `#080e16` base).
+In **v2.0**, the former static theme variants (`gridline`, `gridline-crimson`, `gridline-solar`) are unified into **one single adaptive package (`gridline`)**. Switch effortlessly between flagship presets or any custom hue (0°–360° / `#RRGGBB`) directly from your status bar with zero screen flash and automatic WCAG AAA contrast guarantees.
 
 ![Gridline Desktop Preview](./preview.png)
 
 ![Gridline Lock Screen Preview](./preview-unlock.png)
 
-## Included Themes
+## What's New in v2.0
 
-| Theme | Accent Core | Aesthetic |
-|---|---|---|
-| **`gridline`** (flagship) | `#00e5ff` Electric Cyan | Deep obsidian void with cyan optics, azure depth, solar amber highlights, and crisp crimson alerts |
-| **`gridline-crimson`** | `#ff2e4c` Signal Crimson | High-contrast crimson-core edition pairing obsidian surfaces with energized red vector borders |
-| **`gridline-solar`** | `#ff9e22` Solar Amber | Warm solar-amber edition pairing deep obsidian surfaces with golden-amber vector optics |
+- **Single Unified Package** — No more duplicate theme directories. `gridline-crimson` and `gridline-solar` are retired as separate themes and built in as instant presets alongside Electric Cyan, Matrix Neon, Laser Magenta, and full custom hue selection.
+- **Gridline Control Center (`gridline.spark`)** — Live Quickshell bar popover with a **Color** tab (5 quick presets, continuous 0°–360° Spectrum Hue slider, custom `#RRGGBB` input) plus **Motion**, **Glow**, and **Comet** tabs and right-click spark mute.
+- **Zero-Stutter Live Scrubbing** — Dragging the hue slider updates Hyprland dual-tone active borders and `gridline-spark.so` uniforms directly via coalesced `hyprctl eval` Lua IPC with zero disk I/O.
+- **Algorithmic WCAG AAA Palette Derivation (`tools/gridline-palette.py`)** — Derives the full Grid Void surface hierarchy (`darker_background` → `lighter_background`), tinted high-contrast foregrounds (body text CR > 12:1, muted CR ≥ 4.5:1 across all 360°), dual-tone 45° border gradients, and spark uniforms from any accent hue or hex.
+- **Smooth Active-Wallpaper HSL Tinting (`tools/gridline-tint-wallpaper.py`)** — Retains whichever wallpaper you currently have selected (4K stills or animated video), rotates its hue accurately from pristine `backgrounds-master/` originals via ImageMagick (`-modulate`) or FFmpeg (`hue`), caches results under `~/.cache/omarchy/gridline/wallpapers/<hex>/`, and crossfades smoothly through Omarchy Shell's reveal shader.
+- **Full Desktop & Terminal Synchronization (`tools/gridline-apply-color`)** — Atomically updates `colors.toml` and `gridline-spark.conf`, pushes live theme payloads to `omarchy-shell`, re-renders all Omarchy app templates (`foot`, `ghostty`, `kitty`, `alacritty`, `helix`, `btop`, `obsidian`, `neovim`), and reloads live terminals automatically.
 
-All three themes include full Omarchy 4 `colors.toml` palettes, `hyprland.lua` compositor configs, complete 11-section Quickshell styling (`shell.*.toml`), deep app themes (`btop.theme`, `helix.toml`, `obsidian.css`), curated 4K wallpapers, and automatic color synchronization with `gridline-spark.so`.
+## Built-In Presets (Plus Full 360° Custom Spectrum)
 
-## Flagship Palette (`gridline`)
-
-| Role | Token | Hex | Contrast vs `#080e16` |
+| Preset | Accent Hex | Hue | Aesthetic |
 |---|---|---|---|
-| Deepest Void | `dark_background` | `#05090e` | — |
-| Primary Grid | `background` | `#080e16` | — |
-| Dark Surface | `lighter_background` | `#0e1824` | — |
-| Selection | `selection` | `#1a354d` | — |
-| Primary Text | `foreground` | `#e2f4fc` | 17.13:1 (AAA) |
-| Secondary Text | `dark_foreground` | `#9ac2d6` | 10.20:1 (AAA) |
-| Muted / Comments | `muted` | `#658da8` | 5.47:1 (AA) |
-| Pure Ice | `bright_foreground` | `#f2faff` | 18.34:1 (AAA) |
-| Electric Cyan | `accent` / `cyan` | `#00e5ff` | 12.59:1 (AAA) |
-| Cyan Core Glow | `bright_cyan` | `#6ff7ff` | 15.14:1 (AAA) |
-| Grid Azure | `blue` | `#2998ff` | 6.48:1 (AA) |
-| Grid Emerald | `green` | `#00d9a3` | 10.56:1 (AAA) |
-| Solar Amber | `yellow` / `orange` | `#ff9e22` | 9.37:1 (AAA) |
-| Signal Crimson | `red` | `#ff4057` | 5.64:1 (AA) |
-| Signal Violet | `magenta` | `#b86bff` | 6.07:1 (AA) |
+| **Electric Cyan** *(default)* | `#00e5ff` | `186.1°` | Flagship deep obsidian-cyan void with azure depth and crisp ice foregrounds |
+| **Signal Crimson** | `#ff2e4c` | `351.4°` | High-voltage crimson optics paired with dark obsidian surfaces |
+| **Solar Amber** | `#ff9e22` | `33.7°` | Warm golden-amber vector optics on deep charcoal surfaces |
+| **Matrix Neon** | `#00ff66` | `144.0°` | Phosphor-green cybergrid highlights |
+| **Laser Magenta** | `#e066ff` | `287.0°` | Hyper-grid synth violet and magenta optics |
+| **Custom** | Any `#RRGGBB` | `0°–360°` | Real-time continuous spectrum slider or direct hex entry |
 
-## Features
+## Default Electric Cyan Palette (`#00e5ff`)
 
-- **Canonical Omarchy 4 `colors.toml`** — Auto-generates Alacritty, Kitty, Ghostty, Foot, Neovim (`aether.nvim`), VS Code/Cursor, and CLI tool themes with full Glassy-mode compatibility.
-- **Native Hyprland Spark Plugin (`gridline-spark.so`)** — A lightweight C++23 Hyprland window decoration plugin that renders dual-tone traveling light comets with a smooth outer optical bloom halo along window borders, automatically synced to the active Gridline variant via Omarchy `theme-set` and `post-boot` hooks.
-- **Gridline Spark Bar Widget (`gridline.spark`)** — A native Omarchy 4 Quickshell bar widget with a custom geometric spark-ring icon that auto-hides on non-Gridline themes. Left-click opens a live slider popover (Quick Presets + Motion / Glow / Comet tabs), right-click toggles quick mute/unmute, and all changes persist to `~/.config/omarchy/gridline-spark.conf`.
-- **Precision Hyprland Compositor Styling (`hyprland.lua`)** — Crisp `rounding = 2` geometry, subtle `dim_inactive` depth (`0.06`), cyan optical shadow bloom, smoked obsidian blur, and zero-bounce `gridSnap` bezier animations (with `borderangle` intentionally disabled in favor of `gridline-spark.so`).
-- **Full 11-Section Quickshell Coverage (`shell.*.toml`)** — Complete Gridline surface styling across `shell.bar.toml`, `shell.controls.toml`, `shell.image-picker.toml`, `shell.launcher.toml`, `shell.lock.toml`, `shell.menu.toml`, `shell.notifications.toml`, `shell.polkit.toml`, `shell.popups.toml`, `shell.spacing.toml`, and `shell.tooltip.toml`.
-- **Deep App Immersion (Git-Install Safe)** — Hand-tuned `helix.toml`, `obsidian.css`, and `btop.theme` matching Gridline's exact palette.
-- **4K Wallpapers & Lock Screen Emblem** — Curated 4K static wallpapers, a seamless looping animated wallpaper (`backgrounds/`), and custom lock screen emblem (`unlock.png`).
-- **System Integration** — `icons.theme` (`Yaru-blue-dark`), `chromium.theme` (`8,14,22`), and `keyboard.rgb` (`00e5ff`).
+| Role | Token | Hex | Contrast vs `#0a1314` |
+|---|---|---|---|
+| Deepest Void | `darker_background` | `#030707` | — |
+| Bar / Dock Void | `dark_background` | `#060c0c` | — |
+| Primary Grid | `background` | `#0a1314` | — |
+| Elevated Surface | `lighter_background` | `#101c1e` | — |
+| Selection | `selection` | `#19474d` | — |
+| Primary Text | `foreground` | `#ecf3f4` | > 16:1 (AAA) |
+| Secondary Text | `dark_foreground` | `#a2c9cd` | > 10:1 (AAA) |
+| Muted / Comments | `muted` | `#669da3` | > 5.5:1 (AA) |
+| Pure Ice | `bright_foreground` | `#f8fbfb` | > 18:1 (AAA) |
+| Flagship Accent | `accent` | `#00e5ff` | > 12:1 (AAA) |
 
 ## Installation
 
 Choose the install path that fits your setup:
 
-### Option 1: Full Pack + Spark Plugin (Recommended)
+### Option 1: Full v2.0 Suite (Recommended)
 
-Installs all 3 themes (`gridline`, `gridline-crimson`, `gridline-solar`), loads full `hyprland.lua` compositor configs, compiles and installs `gridline-spark.so` to `~/.local/lib/gridline/gridline-spark.so`, registers Omarchy `theme-set` and `post-boot` hooks, installs and enables the `gridline.spark` Quickshell bar widget in `~/.config/omarchy/plugins/gridline.spark`, and applies `gridline`.
+Installs the unified `gridline` theme, pristine `backgrounds-master/` originals, dynamic color/wallpaper tools (`tools/`), dynamic `hyprland.lua` compositor styling, compiles and installs `gridline-spark.so` to `~/.local/lib/gridline/gridline-spark.so`, registers Omarchy `theme-set` and `post-boot` hooks, installs and enables the **Gridline Control Center** bar widget (`~/.config/omarchy/plugins/gridline.spark`), removes any deprecated v1 variants (`gridline-crimson`, `gridline-solar`), and applies `gridline`.
 
-**Build prerequisite:** `base-devel` and `hyprland` headers (`sudo pacman -S base-devel hyprland`).
+**Prerequisites (Arch / Omarchy):**
+
+- Build dependencies (for `gridline-spark.so`): `sudo pacman -S base-devel hyprland`
+- Runtime dependencies (for live color & wallpaper switching): `python`, `jq`, `imagemagick` (and optional `ffmpeg` for video wallpaper tinting)
 
 ```bash
 git clone https://github.com/dchristensen8/omarchy-gridline-theme.git
@@ -65,55 +62,55 @@ cd omarchy-gridline-theme
 ./install.sh
 ```
 
-Switch between variants at any time:
-
-```bash
-omarchy theme set gridline
-omarchy theme set gridline-crimson
-omarchy theme set gridline-solar
-```
-
 **Installer flags:**
 
 - `./install.sh --plugin-only` — Rebuild and reinstall `gridline-spark.so`, hooks, and the `gridline.spark` bar widget only (ideal after a Hyprland update).
-- `./install.sh --link` — Symlink the 3 theme directories for local development instead of copying.
+- `./install.sh --link` — Symlink the theme directory for local development instead of copying.
 - `./install.sh --no-apply` — Install everything without running `omarchy theme set gridline`.
 
-### Option 2: Flagship Theme Only (`omarchy theme install`)
+### Option 2: Base Theme Only (`omarchy theme install`)
 
-If you only want the flagship `gridline` theme without compiling the C++ Hyprland plugin or installing the sibling variants:
+If you only want the flagship Electric Cyan `gridline` theme without compiling the C++ Hyprland plugin or installing the interactive bar widget:
 
 ```bash
 omarchy theme install https://github.com/dchristensen8/omarchy-gridline-theme
 ```
 
-> **Note on Omarchy's git-install filter:** When installing directly via `omarchy theme install <url>`, Omarchy applies its security filter to `.git` theme directories. It keeps `colors.toml`, all 11 `shell.*.toml` overrides, `btop.theme`, `chromium.theme`, `helix.toml`, `obsidian.css`, `icons.theme`, `keyboard.rgb`, `backgrounds/`, `unlock.png`, and preview images—while automatically skipping `hyprland.lua` (auto-generating Hyprland colors from `colors.toml` instead), the sibling `variants/`, and the C++ `gridline-spark.so` plugin. Use Option 1 (`./install.sh`) for the full 3-theme pack, custom `hyprland.lua`, and `gridline-spark.so`.
+> **Note on Omarchy's git-install filter:** When installing directly via `omarchy theme install <url>`, Omarchy applies its security filter to `.git` theme directories. It keeps `colors.toml`, all 11 `shell.*.toml` overrides, `btop.theme`, `chromium.theme`, `helix.toml`, `obsidian.css`, `icons.theme`, `keyboard.rgb`, `backgrounds/`, `unlock.png`, and preview images—while automatically skipping `hyprland.lua` (auto-generating Hyprland colors from `colors.toml` instead), the C++ `gridline-spark.so` plugin, and the Quickshell bar widget. Use Option 1 (`./install.sh`) for the complete v2.0 dynamic color & spark experience.
 
-## Configuring `gridline-spark.so`
+## Using Dynamic Color Switching
 
-When you switch themes, the `theme-set` hook loads `gridline-spark.so` for any Gridline variant (and unloads it cleanly for non-Gridline themes) while applying the variant's color preset:
+### Via the Gridline Control Center Bar Widget (`gridline.spark`)
 
-| Theme | `color` | `secondary_color` | `head_color` |
-|---|---|---|---|
-| `gridline` | `0x00e5ff` | `0x0055aa` | `0xf2faff` |
-| `gridline-crimson` | `0xff2e4c` | `0x8a1024` | `0xfff5f7` |
-| `gridline-solar` | `0xff9e22` | `0x8f4700` | `0xfffaf0` |
+`./install.sh` installs and enables the native Omarchy 4 Quickshell bar widget in the `right` bar section (auto-hides automatically when you switch to any non-Gridline theme):
 
-### Gridline Spark Bar Widget (`gridline.spark`)
+- **Left-click** opens the **Gridline Control Center** popover:
+  - **Color** — Click any of the 5 presets, scrub the continuous 0°–360° Spectrum Hue slider with live border/spark feedback, or enter any `#RRGGBB` hex value. Releasing the slider smoothly crossfades your active wallpaper and syncs the entire desktop and all open terminals.
+  - **Motion / Glow / Comet** — Live sliders for runner speed, count, direction, outer optical bloom halo, tail geometry, and window behavior.
+- **Right-click** toggles quick mute/unmute of the border spark effect.
+- **Automatic persistence** — Settings write atomically to `~/.config/omarchy/gridline-spark.conf` and `~/.config/omarchy/themes/gridline/colors.toml` so your chosen palette survives theme refreshes and reboots.
 
-`./install.sh` installs and enables the native Omarchy 4 Quickshell bar widget (`~/.config/omarchy/plugins/gridline.spark`, placed in the `right` bar section by default):
-
-- **Custom geometric spark-ring icon** — Styled to match the active Gridline accent and automatically hides when you switch to any non-Gridline theme.
-- **Left-click live slider popover** — Opens an interactive tuning panel with **Quick Presets** plus **Motion**, **Glow**, and **Comet** tabs to adjust speed, runner count, direction, bloom halo, and tail geometry in real time.
-- **Right-click quick mute/unmute** — Instantly pauses or resumes the border spark effect without opening the popover.
-- **Automatic persistence** — Every change made in the widget writes directly to `~/.config/omarchy/gridline-spark.conf` so your tuning survives theme switches and reboots.
-
-You can reposition or disable the widget at any time with Omarchy's plugin CLI:
+Reposition or disable the widget at any time with Omarchy's CLI:
 
 ```bash
 omarchy bar move gridline.spark --section centerEnd
 omarchy plugin disable gridline.spark
 ```
+
+### Via the Command Line
+
+You can also switch Gridline's entire desktop palette, borders, spark plugin, active wallpaper, and open terminals directly from any shell or script:
+
+```bash
+~/.config/omarchy/themes/gridline/tools/gridline-apply-color "#ff2e4c"   # Signal Crimson
+~/.config/omarchy/themes/gridline/tools/gridline-apply-color "#ff9e22"   # Solar Amber
+~/.config/omarchy/themes/gridline/tools/gridline-apply-color "#00e5ff"   # Electric Cyan
+~/.config/omarchy/themes/gridline/tools/gridline-apply-color 275         # Custom hue (degrees)
+```
+
+## Configuring `gridline-spark.so`
+
+When you switch themes, the `theme-set` hook loads `gridline-spark.so` for `gridline` (and unloads it cleanly for non-Gridline themes), resolving the active accent color dynamically from `colors.toml` and `~/.config/omarchy/gridline-spark.conf`.
 
 ### All 20 Configuration Options (`plugin:gridline_spark:*`)
 
@@ -162,13 +159,13 @@ omarchy plugin disable gridline.spark
 Settings are resolved in the following precedence order (highest wins):
 
 1. **Compiled plugin defaults**
-2. **Theme preset colors** (`color`, `secondary_color`, `head_color` set by the `theme-set` hook—never clobbers your motion, glow, or behavior tweaks)
+2. **Active theme accent** (resolved from `colors.toml` by the `theme-set` hook—never clobbers your motion, glow, or behavior tweaks)
 3. **`~/.config/hypr/looknfeel.lua`** (re-evaluated automatically on theme switches if it references `gridline_spark`)
 4. **`~/.config/omarchy/gridline-spark.conf`** (highest priority; persists across theme switches and uninstalls)
 
 #### Via `~/.config/omarchy/gridline-spark.conf`
 
-Create `~/.config/omarchy/gridline-spark.conf` with `key = value` lines (comments starting with `#` are ignored):
+Create or edit `~/.config/omarchy/gridline-spark.conf` with `key = value` lines (comments starting with `#` are ignored):
 
 ```ini
 # Dual counter-clockwise runners with a softer bloom
@@ -211,11 +208,15 @@ cd omarchy-gridline-theme
 ./uninstall.sh
 ```
 
-This unloads `gridline-spark.so`, removes `~/.local/lib/gridline/gridline-spark.so`, removes both Omarchy hooks (`theme-set.d` and `post-boot.d`), disables and removes the `gridline.spark` Quickshell bar widget (`~/.config/omarchy/plugins/gridline.spark`), and removes the three installed themes (`gridline`, `gridline-crimson`, `gridline-solar`). Your personal `~/.config/omarchy/gridline-spark.conf` (if created) is left untouched.
+This unloads `gridline-spark.so`, removes `~/.local/lib/gridline/gridline-spark.so`, removes both Omarchy hooks (`theme-set.d` and `post-boot.d`), disables and removes the `gridline.spark` Quickshell bar widget (`~/.config/omarchy/plugins/gridline.spark`), removes the installed `gridline` theme (including `backgrounds-master/`, `tools/`, and any leftover v1 variants), and purges the wallpaper tint cache (`~/.cache/omarchy/gridline`). Your personal `~/.config/omarchy/gridline-spark.conf` (if created) is left untouched.
 
-## Verifying Palette Resolution
+## Verification & Testing
 
 ```bash
+# Run full v2.0 WCAG contrast, input validation, atomic write, and wallpaper cache test suite
+python3 tests/verify-gridline-v2.py
+
+# Verify Omarchy palette resolution
 omarchy-theme-color --file ./colors.toml --all
 ```
 

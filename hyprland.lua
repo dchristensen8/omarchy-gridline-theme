@@ -1,8 +1,53 @@
--- Gridline compositor styling for Omarchy 4 / Hyprland
+-- Gridline v2.0 compositor styling for Omarchy 4 / Hyprland
+-- Dynamically loads active palette from colors.toml
 
-local active_border_color = "rgba(163854ee)"
-local inactive_border_color = "rgba(1b364caa)"
-local active_shadow_color = "rgba(00e5ff40)"
+local home = os.getenv("HOME") or ""
+local state_home = os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")
+local colors_file = io.open(state_home .. "/omarchy/current/theme/colors.toml", "r")
+
+local accent_hex = "00e5ff"
+local active_border_color = { colors = { "rgba(00e5ffee)", "rgba(0062ccee)" }, angle = 45 }
+local inactive_border_color = "rgba(19474daa)"
+local lighter_bg_hex = "101c1e"
+local bright_fg_hex = "f8fbfb"
+local dark_fg_hex = "a2c9cd"
+
+if colors_file then
+  for line in colors_file:lines() do
+    local accent = line:match('^%s*accent%s*=%s*"#(%x%x%x%x%x%x)"')
+    if accent then
+      accent_hex = accent
+    end
+
+    local c1, c2, ang = line:match('^%s*hyprland_active_border%s*=%s*"(rgba%(%x+%))%s+(rgba%(%x+%))%s+(-?%d+)deg"')
+    if c1 and c2 and ang then
+      active_border_color = { colors = { c1, c2 }, angle = tonumber(ang) }
+    end
+
+    local inact = line:match('^%s*hyprland_inactive_border%s*=%s*"(rgba%(%x+%))"')
+    if inact then
+      inactive_border_color = inact
+    end
+
+    local lbg = line:match('^%s*lighter_background%s*=%s*"#(%x%x%x%x%x%x)"')
+    if lbg then
+      lighter_bg_hex = lbg
+    end
+
+    local bfg = line:match('^%s*bright_foreground%s*=%s*"#(%x%x%x%x%x%x)"')
+    if bfg then
+      bright_fg_hex = bfg
+    end
+
+    local dfg = line:match('^%s*dark_foreground%s*=%s*"#(%x%x%x%x%x%x)"')
+    if dfg then
+      dark_fg_hex = dfg
+    end
+  end
+  colors_file:close()
+end
+
+local active_shadow_color = "rgba(" .. accent_hex .. "40)"
 local inactive_shadow_color = "rgba(03060acc)"
 
 hl.config({
@@ -21,11 +66,11 @@ hl.config({
     },
 
     groupbar = {
-      text_color = "rgb(f2faff)",
-      text_color_inactive = "rgba(9ac2d6bb)",
+      text_color = "rgb(" .. bright_fg_hex .. ")",
+      text_color_inactive = "rgba(" .. dark_fg_hex .. "bb)",
       col = {
-        active = "rgba(00e5ff30)",
-        inactive = "rgba(0e1824aa)",
+        active = "rgba(" .. accent_hex .. "30)",
+        inactive = "rgba(" .. lighter_bg_hex .. "aa)",
       },
     },
   },

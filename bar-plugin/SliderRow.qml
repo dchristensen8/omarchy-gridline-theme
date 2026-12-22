@@ -15,6 +15,7 @@ Column {
   property real step: 0.05
   property bool integer: false
   property int tickCount: 0
+  property color accentColor: Commons.Color.accent
 
   signal valueEdited(real nextValue)
   signal valueCommitted(real nextValue)
@@ -58,7 +59,7 @@ Column {
       font.family: root.bar ? root.bar.fontFamily : Style.font.family
       font.pixelSize: Style.font.bodySmall
       font.bold: slider.dragging
-      color: slider.dragging ? Commons.Color.accent : Commons.Color.popups.text
+      color: slider.dragging ? root.accentColor : Commons.Color.popups.text
       opacity: slider.dragging ? 1.0 : 0.72
     }
   }
@@ -73,7 +74,7 @@ Column {
     integer: root.integer
     tickCount: root.tickCount
     value: root.value
-    fillColor: Commons.Color.accent
+    fillColor: root.accentColor
     knobColor: Commons.Color.popups.text
     onMoved: function(v) {
       root.valueEdited(root.quantize(v))

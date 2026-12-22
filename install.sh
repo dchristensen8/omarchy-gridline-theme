@@ -10,7 +10,9 @@ BAR_PLUGIN_SRC="$SCRIPT_DIR/bar-plugin"
 BAR_PLUGIN_DST="$BAR_PLUGINS_DIR/$BAR_PLUGIN_ID"
 PLUGIN_LIBDIR="$HOME/.local/lib/gridline"
 PLUGIN_SO="$PLUGIN_LIBDIR/gridline-spark.so"
-CURRENT_THEME_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme.name"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+CURRENT_THEME_FILE="$STATE_DIR/current/theme.name"
+LOADED_PATH_FILE="$STATE_DIR/gridline-spark.loaded-path"
 
 PLUGIN_ONLY=false
 LINK_MODE=false
@@ -20,14 +22,14 @@ usage() {
   cat <<'EOF'
 Usage: ./install.sh [OPTIONS]
 
-Install the Gridline Omarchy 4 theme pack (gridline, gridline-crimson,
-gridline-solar), build/install the gridline-spark Hyprland plugin, and
-install the gridline.spark Quickshell bar widget.
+Install the unified Gridline v2.0 Omarchy theme, dynamic color & wallpaper tools,
+build/install the gridline-spark Hyprland plugin, and install the Gridline Control
+Center Quickshell bar widget (gridline.spark).
 
 Options:
   --plugin-only   Rebuild and reinstall gridline-spark.so, hooks, and the
                   gridline.spark bar widget only (useful after a Hyprland upgrade)
-  --link          Symlink theme directories for local development instead of copying
+  --link          Symlink theme directory for local development instead of copying
   --no-apply      Install without running 'omarchy theme set gridline'
   -h, --help      Show this help message
 EOF
@@ -80,43 +82,79 @@ check_build_deps() {
   fi
 }
 
+check_runtime_deps() {
+  local optional_missing=()
+  command -v python3 >/dev/null 2>&1 || optional_missing+=("python")
+  command -v jq >/dev/null 2>&1 || optional_missing+=("jq")
+  command -v magick >/dev/null 2>&1 || optional_missing+=("imagemagick")
+
+  if [[ ${#optional_missing[@]} -gt 0 ]]; then
+    echo "Warning: Optional runtime dependencies missing for dynamic color/wallpaper switching: ${optional_missing[*]}" >&2
+    echo "  Install with: sudo pacman -S ${optional_missing[*]}" >&2
+  fi
+}
+
 install_themes() {
   mkdir -p "$THEMES_DIR"
 
+  # Remove legacy v1 variant theme directories if they exist
+  for legacy in gridline-crimson gridline-solar; do
+    if [[ -d "$THEMES_DIR/$legacy" || -L "$THEMES_DIR/$legacy" ]]; then
+      echo "Removing deprecated v1 variant $THEMES_DIR/$legacy ..."
+      rm -rf "$THEMES_DIR/$legacy"
+    fi
+  done
+
   if [[ "$LINK_MODE" == true ]]; then
-    echo "Linking themes into $THEMES_DIR ..."
+    echo "Linking unified Gridline v2.0 theme into $THEMES_DIR/gridline ..."
     rm -rf "$THEMES_DIR/gridline"
     ln -sfn "$SCRIPT_DIR" "$THEMES_DIR/gridline"
+  else
+    local dst="$THEMES_DIR/gridline"
+    echo "Installing unified Gridline v2.0 theme into $dst ..."
+    rm -rf "$dst"
+    mkdir -p "$dst/backgrounds" "$dst/backgrounds-master" "$dst/tools"
 
-    for variant in gridline-crimson gridline-solar; do
-      if [[ -d "$SCRIPT_DIR/variants/$variant" ]]; then
-        rm -rf "$THEMES_DIR/$variant"
-        ln -sfn "$SCRIPT_DIR/variants/$variant" "$THEMES_DIR/$variant"
+    # Install static theme configs and preview/lock assets
+    local config_files=(
+      colors.toml
+      hyprland.lua
+      btop.theme
+      helix.toml
+      obsidian.css
+      chromium.theme
+      icons.theme
+      keyboard.rgb
+      unlock.png
+      preview.png
+      preview-unlock.png
+    )
+    local f=""
+    for f in "${config_files[@]}"; do
+      if [[ -f "$SCRIPT_DIR/$f" ]]; then
+        cp -a "$SCRIPT_DIR/$f" "$dst/$f"
       fi
     done
-  else
-    echo "Installing themes into $THEMES_DIR ..."
-    rm -rf "$THEMES_DIR/gridline"
-    mkdir -p "$THEMES_DIR/gridline"
 
     shopt -s nullglob
-    for entry in "$SCRIPT_DIR"/*; do
-      base="$(basename "$entry")"
-      case "$base" in
-        .git|.gitignore|variants|plugin|bar-plugin|install.sh|uninstall.sh|LICENSE|README.md)
-          continue
-          ;;
-      esac
-      cp -a "$entry" "$THEMES_DIR/gridline/"
+    for f in "$SCRIPT_DIR"/shell.*.toml; do
+      cp -a "$f" "$dst/"
     done
-    shopt -u nullglob
 
-    for variant in gridline-crimson gridline-solar; do
-      if [[ -d "$SCRIPT_DIR/variants/$variant" ]]; then
-        rm -rf "$THEMES_DIR/$variant"
-        cp -a "$SCRIPT_DIR/variants/$variant" "$THEMES_DIR/$variant"
+    # Install wallpapers and pristine master copies (never overwritten during tinting)
+    for f in "$SCRIPT_DIR"/backgrounds/*; do
+      [[ -f "$f" ]] || continue
+      cp -a "$f" "$dst/backgrounds/"
+      cp -a "$f" "$dst/backgrounds-master/"
+    done
+
+    # Install executable dynamic color & wallpaper tools (excluding __pycache__, *.pyc, .keep)
+    for f in gridline-apply-color gridline-palette.py gridline-tint-wallpaper.py; do
+      if [[ -f "$SCRIPT_DIR/tools/$f" ]]; then
+        install -Dm755 "$SCRIPT_DIR/tools/$f" "$dst/tools/$f"
       fi
     done
+    shopt -u nullglob
   fi
 }
 
@@ -125,11 +163,35 @@ unload_plugin_if_loaded() {
     return 0
   fi
 
-  if hyprctl plugin list 2>/dev/null | grep -q "Plugin gridline-spark"; then
-    echo "Unloading active gridline-spark plugin..."
-    hyprctl plugin unload "$PLUGIN_SO" >/dev/null 2>&1 || true
-    hyprctl plugin unload "$SCRIPT_DIR/plugin/gridline-spark.so" >/dev/null 2>&1 || true
+  if ! hyprctl plugin list 2>/dev/null | grep -q "Plugin gridline-spark"; then
+    return 0
   fi
+
+  echo "Unloading active gridline-spark plugin..."
+  local candidates=("$PLUGIN_SO" "$SCRIPT_DIR/plugin/gridline-spark.so")
+
+  if [[ -f "$LOADED_PATH_FILE" ]]; then
+    local prev_path=""
+    prev_path="$(<"$LOADED_PATH_FILE")"
+    [[ -n "$prev_path" ]] && candidates+=("$prev_path")
+  fi
+
+  local hypr_pid=""
+  hypr_pid="$(pgrep -x Hyprland 2>/dev/null | head -n 1 || true)"
+  if [[ -n "$hypr_pid" && -r "/proc/${hypr_pid}/maps" ]]; then
+    local mapped_path=""
+    while IFS= read -r mapped_path; do
+      [[ -n "$mapped_path" ]] && candidates+=("$mapped_path")
+    done < <(awk '/gridline-spark\.so$/ { print $6 }' "/proc/${hypr_pid}/maps" | sort -u)
+  fi
+
+  local p=""
+  for p in "${candidates[@]}"; do
+    hyprctl plugin list 2>/dev/null | grep -q "Plugin gridline-spark" || break
+    [[ -n "$p" ]] && hyprctl plugin unload "$p" >/dev/null 2>&1 || true
+  done
+
+  rm -f "$LOADED_PATH_FILE"
 }
 
 build_and_install_plugin() {
@@ -145,6 +207,11 @@ install_hooks() {
   local boot_hook="$SCRIPT_DIR/plugin/gridline-spark-boot.sh"
 
   echo "Installing Omarchy hooks..."
+  # Remove any stale or symlinked legacy hooks first
+  rm -f \
+    "$HOOKS_DIR/theme-set.d/gridline-spark-hook.sh" \
+    "$HOOKS_DIR/post-boot.d/gridline-spark-boot.sh"
+
   if command -v omarchy >/dev/null 2>&1; then
     omarchy hook install theme-set "$theme_hook"
     omarchy hook install post-boot "$boot_hook"
@@ -176,7 +243,6 @@ install_bar_plugin() {
   if command -v omarchy-shell >/dev/null 2>&1; then
     if omarchy-shell shell rescanPlugins >/dev/null 2>&1; then
       shell_running=true
-      # Wait for the async rescan to register the plugin before enabling
       local attempt
       for attempt in {1..10}; do
         if omarchy-shell shell listPlugins 2>/dev/null | grep -q "\"$BAR_PLUGIN_ID\""; then
@@ -226,6 +292,8 @@ reload_if_gridline_active() {
   esac
 }
 
+check_runtime_deps
+
 if [[ "$PLUGIN_ONLY" == false ]]; then
   install_themes
 fi
@@ -238,11 +306,11 @@ if [[ "$PLUGIN_ONLY" == true || "$NO_APPLY" == true ]]; then
   reload_if_gridline_active
 else
   if command -v omarchy >/dev/null 2>&1; then
-    echo "Applying theme 'gridline'..."
+    echo "Applying unified theme 'gridline'..."
     omarchy theme set gridline
   else
     echo "Warning: 'omarchy' command not found; skipped applying theme." >&2
   fi
 fi
 
-echo "Done."
+echo "Gridline v2.0 installed successfully."

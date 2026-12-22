@@ -1,44 +1,44 @@
 mode = "dark"
 
-# Core UI semantics
+# Core UI semantics (Dynamic Gridline v2.0 - Hue 186.1)
 accent = "#00e5ff"
-selection = "#1a354d"
-muted = "#658da8"
+selection = "#19474d"
+muted = "#669da3"
 
 # Grid Void backgrounds (color0 = background)
-background = "#080e16"
-dark_background = "#05090e"
-darker_background = "#03060a"
-lighter_background = "#0e1824"
+background = "#0a1314"
+dark_background = "#060c0c"
+darker_background = "#030707"
+lighter_background = "#101c1e"
 
-# Cool ice-white foregrounds (color7 = foreground, color15 = bright_foreground)
-foreground = "#e2f4fc"
-dark_foreground = "#9ac2d6"
-light_foreground = "#e2f4fc"
-bright_foreground = "#f2faff"
+# High-contrast crisp foregrounds (color7 = foreground, color15 = bright_foreground)
+foreground = "#ecf3f4"
+dark_foreground = "#a2c9cd"
+light_foreground = "#ecf3f4"
+bright_foreground = "#f8fbfb"
 
 # Explicit selection overrides
-selection_background = "#1a354d"
-selection_foreground = "#f2faff"
+selection_background = "#19474d"
+selection_foreground = "#f9fbfb"
 
 # Hyprland & Quickshell dual-tone energized border gradients
-hyprland_active_border = "rgba(00e5ffee) rgba(0088ccee) 45deg"
-hyprland_inactive_border = "rgba(1b364caa)"
+hyprland_active_border = "rgba(00e5ffee) rgba(0062ccee) 45deg"
+hyprland_inactive_border = "rgba(19474daa)"
 
 # Semantic ANSI 1-6 + orange/brown
-red = "#ff4057"
-yellow = "#ff9e22"
-orange = "#ff9e22"
-green = "#00d9a3"
-cyan = "#00e5ff"
-blue = "#2998ff"
-magenta = "#b86bff"
-brown = "#b86214"
+red = "#f91f44"
+yellow = "#ffbc1f"
+orange = "#ff8214"
+green = "#0cdf87"
+cyan = "#00eaff"
+blue = "#2994ff"
+magenta = "#c251fb"
+brown = "#a15717"
 
 # Bright ANSI 9-14
-bright_red = "#ff5c70"
-bright_yellow = "#ffc259"
-bright_green = "#45f7c6"
-bright_cyan = "#6ff7ff"
-bright_blue = "#66b8ff"
-bright_magenta = "#d299ff"
+bright_red = "#fb516d"
+bright_yellow = "#ffce5c"
+bright_green = "#47f5ad"
+bright_cyan = "#66f2ff"
+bright_blue = "#66b2ff"
+bright_magenta = "#d383fc"

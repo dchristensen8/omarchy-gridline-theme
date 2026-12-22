@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Gridline v2.0 Theme Orchestrator
+# Applies a new accent color to:
+# 1. colors.toml in active theme directories
+# 2. gridline-spark.conf (atomic write)
+# 3. gridline-spark Hyprland plugin and active window border (Lua IPC via hyprctl eval)
+# 4. Omarchy shell colors (omarchy-shell shell applyTheme)
+# 5. Smooth wallpaper shader transition retaining active wallpaper filename
+# 6. Re-renders terminal configs and refreshes live foot / ghostty / kitty / alacritty terminals
+# 7. External apps via Omarchy theme refresh / IPC
+set -euo pipefail
+
+COLOR="${1:-}"
+
+if [[ -z "$COLOR" || "$COLOR" == "-h" || "$COLOR" == "--help" ]]; then
+  echo "Usage: gridline-apply-color <#RRGGBB|hue_deg>"
+  exit 0
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+THEME_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PALETTE_TOOL="$SCRIPT_DIR/gridline-palette.py"
+TINT_TOOL="$SCRIPT_DIR/gridline-tint-wallpaper.py"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+CURRENT_THEME_DIR="$STATE_DIR/current/theme"
+CURRENT_BG_LINK="$STATE_DIR/current/background"
+SPARK_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/gridline-spark.conf"
+THEMES_INSTALL_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/themes/gridline"
+MASTER_BG_DIR="$THEMES_INSTALL_DIR/backgrounds-master"
+
+# 1. Derive Palette
+PALETTE_JSON="$("$PALETTE_TOOL" "$COLOR" --json)"
+ACCENT_HEX="$(echo "$PALETTE_JSON" | jq -r '.accent')"
+SECONDARY_HEX="$(echo "$PALETTE_JSON" | jq -r '.spark_secondary')"
+HEAD_HEX="$(echo "$PALETTE_JSON" | jq -r '.spark_head')"
+ACTIVE_BORDER="$(echo "$PALETTE_JSON" | jq -r '.hyprland_active_border')"
+INACTIVE_BORDER="$(echo "$PALETTE_JSON" | jq -r '.hyprland_inactive_border')"
+
+# 2. Update Hyprland Spark & Borders immediately via Lua eval (works with Omarchy Lua parser)
+if command -v hyprctl >/dev/null 2>&1; then
+  p_hex="${ACCENT_HEX#\#}"
+  s_hex="${SECONDARY_HEX#\#}"
+  h_hex="${HEAD_HEX#\#}"
+
+  border_col1=$(echo "$ACTIVE_BORDER" | awk '{print $1}')
+  border_col2=$(echo "$ACTIVE_BORDER" | awk '{print $2}')
+
+  LUA_CMD="hl.config({ general = { col = { active_border = { colors = { \"${border_col1}\", \"${border_col2}\" }, angle = 45 }, inactive_border = \"${INACTIVE_BORDER}\" } }, decoration = { shadow = { color = \"rgba(${p_hex}40)\" } }, plugin = { gridline_spark = { color = 0x${p_hex}, secondary_color = 0x${s_hex}, head_color = 0x${h_hex} } } })"
+  hyprctl eval "$LUA_CMD" >/dev/null 2>&1 || true
+fi
+
+# 3. Update (or create) gridline-spark.conf atomically using 0xRRGGBB format
+mkdir -p "$(dirname "$SPARK_CONF")"
+TMP_CONF=$(mktemp "${SPARK_CONF}.tmp.XXXXXX")
+SPARK_COL="0x${ACCENT_HEX#\#}"
+SPARK_SEC="0x${SECONDARY_HEX#\#}"
+SPARK_HEAD="0x${HEAD_HEX#\#}"
+if [[ -f "$SPARK_CONF" ]]; then
+  awk -v col="$SPARK_COL" -v sec="$SPARK_SEC" -v head="$SPARK_HEAD" '
+    BEGIN { col_seen=0; sec_seen=0; head_seen=0 }
+    /^[[:space:]]*color[[:space:]]*=/ { print "color = " col; col_seen=1; next }
+    /^[[:space:]]*secondary_color[[:space:]]*=/ { print "secondary_color = " sec; sec_seen=1; next }
+    /^[[:space:]]*head_color[[:space:]]*=/ { print "head_color = " head; head_seen=1; next }
+    { print }
+    END {
+      if (!col_seen) print "color = " col
+      if (!sec_seen) print "secondary_color = " sec
+      if (!head_seen) print "head_color = " head
+    }
+  ' "$SPARK_CONF" > "$TMP_CONF"
+else
+  printf 'color = %s\nsecondary_color = %s\nhead_color = %s\n' \
+    "$SPARK_COL" "$SPARK_SEC" "$SPARK_HEAD" > "$TMP_CONF"
+fi
+mv -f "$TMP_CONF" "$SPARK_CONF"
+
+# 4. Atomically update colors.toml in active theme directories
+TARGET_COLORS_FILE=""
+if [[ -d "$THEMES_INSTALL_DIR" ]]; then
+  "$PALETTE_TOOL" "$ACCENT_HEX" --write "$THEMES_INSTALL_DIR/colors.toml" >/dev/null
+  TARGET_COLORS_FILE="$THEMES_INSTALL_DIR/colors.toml"
+fi
+if [[ -d "$CURRENT_THEME_DIR" && "$CURRENT_THEME_DIR" != "$THEMES_INSTALL_DIR" ]]; then
+  "$PALETTE_TOOL" "$ACCENT_HEX" --write "$CURRENT_THEME_DIR/colors.toml" >/dev/null 2>&1 || true
+  TARGET_COLORS_FILE="$CURRENT_THEME_DIR/colors.toml"
+fi
+if [[ -z "$TARGET_COLORS_FILE" && -w "$THEME_ROOT" ]]; then
+  "$PALETTE_TOOL" "$ACCENT_HEX" --write "$THEME_ROOT/colors.toml" >/dev/null
+  TARGET_COLORS_FILE="$THEME_ROOT/colors.toml"
+fi
+
+# 5. Live update omarchy-shell theme colors directly in memory (zero flash, instant)
+if command -v omarchy-shell >/dev/null 2>&1 && [[ -f "$TARGET_COLORS_FILE" ]]; then
+  colors_payload=$(base64 -w 0 "$TARGET_COLORS_FILE")
+  omarchy-shell shell applyTheme "$colors_payload" "" >/dev/null 2>&1 || true
+fi
+
+# 6. Smooth Wallpaper Transition (Retaining Active Wallpaper Media)
+CURRENT_BG=""
+if [[ -L "$CURRENT_BG_LINK" || -f "$CURRENT_BG_LINK" ]]; then
+  CURRENT_BG="$(readlink -f "$CURRENT_BG_LINK" 2>/dev/null || true)"
+fi
+
+BG_FILENAME="1-horizon-trails.jpg"
+if [[ -n "$CURRENT_BG" ]]; then
+  BG_FILENAME="$(basename "$CURRENT_BG")"
+fi
+
+# Locate pristine, un-tinted master source (NEVER overwrite master!)
+MASTER_BG=""
+if [[ -f "$MASTER_BG_DIR/$BG_FILENAME" ]]; then
+  MASTER_BG="$MASTER_BG_DIR/$BG_FILENAME"
+elif [[ -f "$THEME_ROOT/backgrounds-master/$BG_FILENAME" ]]; then
+  MASTER_BG="$THEME_ROOT/backgrounds-master/$BG_FILENAME"
+elif [[ -f "$THEME_ROOT/backgrounds/$BG_FILENAME" ]]; then
+  MASTER_BG="$THEME_ROOT/backgrounds/$BG_FILENAME"
+elif [[ -f "$MASTER_BG_DIR/1-horizon-trails.jpg" ]]; then
+  MASTER_BG="$MASTER_BG_DIR/1-horizon-trails.jpg"
+elif [[ -f "$THEME_ROOT/backgrounds/1-horizon-trails.jpg" ]]; then
+  MASTER_BG="$THEME_ROOT/backgrounds/1-horizon-trails.jpg"
+fi
+
+if [[ -n "$MASTER_BG" && -f "$MASTER_BG" ]]; then
+  TINTED_BG="$("$TINT_TOOL" "$ACCENT_HEX" --wallpaper "$MASTER_BG")"
+
+  if [[ -f "$TINTED_BG" ]]; then
+    # Trigger smooth shader reveal transition in omarchy-shell (OutCubic smooth crossfade)
+    if command -v omarchy-shell >/dev/null 2>&1 && [[ -n "$CURRENT_BG" && -f "$CURRENT_BG" && "$CURRENT_BG" != "$TINTED_BG" ]]; then
+      omarchy-shell background transition "$CURRENT_BG" "$TINTED_BG" >/dev/null 2>&1 || true
+    fi
+
+    # Update symlink
+    ln -nsf "$TINTED_BG" "$CURRENT_BG_LINK"
+
+    # Also inform Omarchy theme bg state
+    if command -v omarchy-theme-bg-set >/dev/null 2>&1; then
+      omarchy-theme-bg-set "$TINTED_BG" >/dev/null 2>&1 || true
+    fi
+  fi
+fi
+
+# 7. Re-render terminal configs and propagate to active terminals
+if command -v omarchy-theme-set-templates >/dev/null 2>&1 && [[ -d "$CURRENT_THEME_DIR" ]]; then
+  NEXT_THEME_DIR="$CURRENT_THEME_DIR" omarchy-theme-set-templates >/dev/null 2>&1 || true
+fi
+if command -v omarchy-theme-set-foot >/dev/null 2>&1; then
+  omarchy-theme-set-foot >/dev/null 2>&1 || true
+fi
+if command -v omarchy-restart-terminal >/dev/null 2>&1; then
+  omarchy-restart-terminal >/dev/null 2>&1 || true
+fi
+
+# 8. Refresh Omarchy templates and other app configs
+if command -v omarchy >/dev/null 2>&1; then
+  omarchy theme refresh >/dev/null 2>&1 || true
+fi
+
+echo "Gridline v2.0 theme synchronized to $ACCENT_HEX"

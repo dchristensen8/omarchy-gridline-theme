@@ -1,7 +1,0 @@
-background       = "#070407"
-background-alpha = 0.94
-text             = "#fce8ec"
-active           = "#ff2e4c"
-scale-with-font  = true
-size-horizontal  = 26
-size-vertical    = 28

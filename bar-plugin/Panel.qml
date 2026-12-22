@@ -11,11 +11,6 @@ Panel {
   // ------------------------------------------------------------------ theme
   property string activeThemeName: ""
   readonly property bool isGridlineTheme: activeThemeName.indexOf("gridline") === 0
-  readonly property string variantLabel: {
-    if (activeThemeName === "gridline-crimson") return "Crimson"
-    if (activeThemeName === "gridline-solar") return "Solar"
-    return "Cyan"
-  }
 
   visible: root.isGridlineTheme
   implicitWidth: root.isGridlineTheme ? button.implicitWidth : 0
@@ -49,36 +44,66 @@ Panel {
   property real headLength: 8.0
   property int segments: 48
 
-  // Preserved optional user color overrides from gridline-spark.conf
+  // Color & Palette state
+  property real currentHue: 186.1
+  property string currentColor: "#00e5ff"
+  property string currentSecondaryColor: "#0055aa"
+  property string currentHeadColor: "#f2faff"
+  property string currentBorderSecondary: "#0088cc"
+
+  // User color overrides from gridline-spark.conf
   property string customColor: ""
   property string customSecondaryColor: ""
   property string customHeadColor: ""
 
   // UI & mute memory
   property real savedOpacity: 1.0
-  property int activeTab: 0
+  property int activeTab: 0 // 0: Color, 1: Motion, 2: Glow, 3: Comet
   readonly property bool sparkEnabled: sparkOpacity > 0.01
 
   // Subprocess coalescing
   property string _pendingLua: ""
   property string _pendingSaveText: ""
+  property string _pendingApplyHex: ""
   property bool _suppressFileReload: false
 
-  readonly property string _confPath: Quickshell.env("HOME") + "/.config/omarchy/gridline-spark.conf"
-  readonly property string _themePath: Quickshell.env("HOME") + "/.local/state/omarchy/current/theme.name"
+  readonly property string _configHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
+  readonly property string _stateHome: Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")
+  readonly property string _confPath: _configHome + "/omarchy/gridline-spark.conf"
+  readonly property string _themePath: _stateHome + "/omarchy/current/theme.name"
 
-  readonly property var _presets: [
+  // Presets
+  readonly property var colorPresets: [
+    { id: "cyan",    label: "Electric Cyan",  short: "Cyan",    hue: 186.1, hex: "#00e5ff", secHex: "#0055aa", headHex: "#f2faff" },
+    { id: "crimson", label: "Signal Crimson", short: "Crimson", hue: 351.4, hex: "#ff2e4c", secHex: "#8a1024", headHex: "#fff5f7" },
+    { id: "solar",   label: "Solar Amber",    short: "Solar",   hue: 33.7,  hex: "#ff9e22", secHex: "#8f4700", headHex: "#fffaf0" },
+    { id: "matrix",  label: "Matrix Neon",    short: "Matrix",  hue: 144.0, hex: "#00ff66", secHex: "#005522", headHex: "#f0fff4" },
+    { id: "magenta", label: "Laser Magenta",  short: "Magenta", hue: 287.0, hex: "#e066ff", secHex: "#5c1080", headHex: "#faf0ff" }
+  ]
+
+  readonly property var motionPresets: [
     { id: "subtle",   label: "Subtle",   lap: 16.0, glowRadius: 6.0,  glowIntensity: 0.25, tailFraction: 0.12, sparkCount: 1 },
     { id: "balanced", label: "Balanced", lap: 11.0, glowRadius: 10.0, glowIntensity: 0.45, tailFraction: 0.18, sparkCount: 1 },
     { id: "twin",     label: "Twin",     lap: 13.0, glowRadius: 10.0, glowIntensity: 0.45, tailFraction: 0.16, sparkCount: 2 },
     { id: "pulse",    label: "Pulse",    lap: 5.5,  glowRadius: 16.0, glowIntensity: 0.75, tailFraction: 0.26, sparkCount: 1 }
   ]
 
+  readonly property string variantLabel: {
+    for (var i = 0; i < colorPresets.length; i++) {
+      var p = colorPresets[i]
+      if (currentColor.toLowerCase() === p.hex.toLowerCase() || Math.abs(currentHue - p.hue) < 2.0) {
+        return p.short
+      }
+    }
+    return currentColor.toUpperCase()
+  }
+
+  // ------------------------------------------------------------------ helpers
   function near(a, b, eps) {
     return Math.abs(a - b) <= (eps || 0.011)
   }
 
-  function presetMatches(p) {
+  function motionPresetMatches(p) {
     return near(root.lapSeconds, p.lap, 0.06)
       && near(root.glowRadius, p.glowRadius, 0.2)
       && near(root.glowIntensity, p.glowIntensity, 0.02)
@@ -91,6 +116,203 @@ Panel {
     if (s === "true" || s === "1" || s === "yes" || s === "on") return true
     if (s === "false" || s === "0" || s === "no" || s === "off") return false
     return fallback
+  }
+
+  // ------------------------------------------------------------------ color math
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360
+    var c = (1 - Math.abs(2 * l - 1)) * s
+    var hp = h / 60
+    var x = c * (1 - Math.abs((hp % 2) - 1))
+    var r1 = 0, g1 = 0, b1 = 0
+    if (hp >= 0 && hp < 1) { r1 = c; g1 = x; }
+    else if (hp >= 1 && hp < 2) { r1 = x; g1 = c; }
+    else if (hp >= 2 && hp < 3) { g1 = c; b1 = x; }
+    else if (hp >= 3 && hp < 4) { g1 = x; b1 = c; }
+    else if (hp >= 4 && hp < 5) { r1 = x; b1 = c; }
+    else { r1 = c; b1 = x; }
+    var m = l - c / 2
+    return {
+      r: Util.clamp(r1 + m, 0, 1),
+      g: Util.clamp(g1 + m, 0, 1),
+      b: Util.clamp(b1 + m, 0, 1)
+    }
+  }
+
+  function rgbToHex(rgb) {
+    var r = Math.round(rgb.r * 255).toString(16).padStart(2, '0')
+    var g = Math.round(rgb.g * 255).toString(16).padStart(2, '0')
+    var b = Math.round(rgb.b * 255).toString(16).padStart(2, '0')
+    return "#" + r + g + b
+  }
+
+  function hexToRgb(hexStr) {
+    var clean = String(hexStr || "").replace(/^#/, "").replace(/^0x/i, "").trim()
+    if (clean.length === 3) {
+      clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
+    }
+    if (clean.length !== 6) return { r: 0, g: 0.898, b: 1.0 }
+    return {
+      r: parseInt(clean.slice(0, 2), 16) / 255,
+      g: parseInt(clean.slice(2, 4), 16) / 255,
+      b: parseInt(clean.slice(4, 6), 16) / 255
+    }
+  }
+
+  function rgbToHsl(r, g, b) {
+    var max = Math.max(r, g, b), min = Math.min(r, g, b)
+    var h = 0, s = 0, l = (max + min) / 2
+    if (max !== min) {
+      var d = max - min
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+      switch (max) {
+        case r: h = ((g - b) / d + (g < b ? 6 : 0)) * 60; break
+        case g: h = ((b - r) / d + 2) * 60; break
+        case b: h = ((r - g) / d + 4) * 60; break
+      }
+    }
+    return { h: h, s: s, l: l }
+  }
+
+  function derivePaletteFromHue(h) {
+    // Check preset exact matches first
+    for (var i = 0; i < colorPresets.length; i++) {
+      var p = colorPresets[i]
+      if (Math.abs(h - p.hue) < 1.0) {
+        var analogBorderRgb = hslToRgb((p.hue + 25) % 360, 1.0, 0.40)
+        return {
+          hue: p.hue,
+          primary: p.hex,
+          secondary: p.secHex,
+          head: p.headHex,
+          borderSecondary: rgbToHex(analogBorderRgb)
+        }
+      }
+    }
+
+    // Dynamic derivation (S = 100%, L = 50% for accent)
+    var primRgb = hslToRgb(h, 1.0, 0.50)
+    var primHex = rgbToHex(primRgb)
+
+    // Deep secondary tone for comet tail dropoff (S = 100%, L = 28%)
+    var secRgb = hslToRgb(h, 1.0, 0.28)
+    var secHex = rgbToHex(secRgb)
+
+    // Ice-white spark core
+    var headRgb = hslToRgb(h, 0.30, 0.98)
+    var headHex = rgbToHex(headRgb)
+
+    // Active border dual-tone secondary (+25 deg analog)
+    var analogRgb = hslToRgb((h + 25) % 360, 1.0, 0.40)
+
+    return {
+      hue: h,
+      primary: primHex,
+      secondary: secHex,
+      head: headHex,
+      borderSecondary: rgbToHex(analogRgb)
+    }
+  }
+
+  function setLiveHue(h) {
+    currentHue = h
+    var pal = derivePaletteFromHue(h)
+    currentColor = pal.primary
+    currentSecondaryColor = pal.secondary
+    currentHeadColor = pal.head
+    currentBorderSecondary = pal.borderSecondary
+    pushLiveColors(pal.primary, pal.secondary, pal.head, pal.borderSecondary)
+  }
+
+  function setLiveHex(hexStr) {
+    var clean = String(hexStr || "").trim()
+    if (!/^#?[0-9a-fA-F]{6}$/.test(clean)) return
+    if (!clean.startsWith("#")) clean = "#" + clean
+    clean = clean.toLowerCase()
+
+    var rgb = hexToRgb(clean)
+    var hsl = rgbToHsl(rgb.r, rgb.g, rgb.b)
+    currentHue = Math.round(hsl.h * 10) / 10
+    currentColor = clean
+
+    // Secondary & Head derivation
+    var secRgb = hslToRgb(hsl.h, 1.0, 0.28)
+    currentSecondaryColor = rgbToHex(secRgb)
+    var headRgb = hslToRgb(hsl.h, 0.30, 0.98)
+    currentHeadColor = rgbToHex(headRgb)
+
+    var analogRgb = hslToRgb((hsl.h + 25) % 360, 1.0, 0.40)
+    currentBorderSecondary = rgbToHex(analogRgb)
+
+    pushLiveColors(currentColor, currentSecondaryColor, currentHeadColor, currentBorderSecondary)
+  }
+
+  function commitColor(hexStr) {
+    var clean = String(hexStr || "").trim()
+    if (!/^#?[0-9a-fA-F]{6}$/.test(clean)) return
+    if (!clean.startsWith("#")) clean = "#" + clean
+    clean = clean.toLowerCase()
+
+    setLiveHex(clean)
+    customColor = "0x" + clean.replace("#", "")
+    customSecondaryColor = "0x" + currentSecondaryColor.replace("#", "")
+    customHeadColor = "0x" + currentHeadColor.replace("#", "")
+    saveConfig()
+    dispatchThemeApply(clean)
+  }
+
+  function applyColorPreset(preset) {
+    currentHue = preset.hue
+    currentColor = preset.hex
+    currentSecondaryColor = preset.secHex
+    currentHeadColor = preset.headHex
+    customColor = "0x" + preset.hex.replace("#", "")
+    customSecondaryColor = "0x" + preset.secHex.replace("#", "")
+    customHeadColor = "0x" + preset.headHex.replace("#", "")
+
+    var analogBorderRgb = hslToRgb((preset.hue + 25) % 360, 1.0, 0.40)
+    currentBorderSecondary = rgbToHex(analogBorderRgb)
+
+    pushLiveColors(currentColor, currentSecondaryColor, currentHeadColor, currentBorderSecondary)
+    saveConfig()
+    dispatchThemeApply(preset.hex)
+  }
+
+  // ------------------------------------------------------------------ IPC & Persistence
+  function pushLiveColors(primHex, secHex, headHex, borderSecHex) {
+    var p = primHex.replace(/^#/, "").toLowerCase()
+    var s = secHex.replace(/^#/, "").toLowerCase()
+    var h = headHex.replace(/^#/, "").toLowerCase()
+    var b = (borderSecHex || secHex).replace(/^#/, "").toLowerCase()
+
+    var lua = 'hl.config({ general = { col = { active_border = { colors = { "rgba(' + p + 'ee)", "rgba(' + b + 'ee)" }, angle = 45 } } }, plugin = { gridline_spark = { color = 0x' + p + ', secondary_color = 0x' + s + ', head_color = 0x' + h + ' } } })'
+
+    if (hyprProc.running) {
+      _pendingLua = lua
+      return
+    }
+    hyprProc.command = ["hyprctl", "eval", lua]
+    hyprProc.running = true
+  }
+
+  function dispatchThemeApply(hexStr) {
+    var installedScript = root._configHome + "/omarchy/themes/gridline/tools/gridline-apply-color"
+    var currentThemeScript = root._stateHome + "/omarchy/current/theme/tools/gridline-apply-color"
+
+    if (applyProc.running) {
+      _pendingApplyHex = hexStr
+      return
+    }
+
+    applyProc.command = [
+      "bash", "-c",
+      'if [[ -x "$1" ]]; then exec "$1" "$3"; elif [[ -x "$2" ]]; then exec "$2" "$3"; fi',
+      "bash",
+      installedScript,
+      currentThemeScript,
+      hexStr
+    ]
+    applyProc.running = true
   }
 
   function loadDefaults() {
@@ -117,7 +339,6 @@ Panel {
   }
 
   function parseConfigText(raw) {
-    // Reset to compiled defaults before applying keys present in file
     loadDefaults()
     customColor = ""
     customSecondaryColor = ""
@@ -125,16 +346,19 @@ Panel {
 
     var lines = String(raw || "").split("\n")
     for (var i = 0; i < lines.length; i++) {
-      var line = lines[i]
-      var hashIdx = line.indexOf("#")
-      if (hashIdx >= 0) line = line.slice(0, hashIdx)
-      line = line.trim()
-      if (!line) continue
+      var line = lines[i].trim()
+      if (!line || line.startsWith("#")) continue
       var eqIdx = line.indexOf("=")
       if (eqIdx < 0) continue
 
       var key = line.slice(0, eqIdx).trim()
       var val = line.slice(eqIdx + 1).trim()
+      if (val.startsWith("#")) {
+        val = val.replace(/\s+#.*$/, "").trim()
+      } else {
+        var hashIdx = val.indexOf("#")
+        if (hashIdx >= 0) val = val.slice(0, hashIdx).trim()
+      }
       if (!key || !val) continue
 
       var num = Number(val)
@@ -158,9 +382,22 @@ Panel {
       else if (key === "tail_falloff" && isFinite(num)) tailFalloff = Util.clamp(num, 0.5, 5.0)
       else if (key === "head_length" && isFinite(num)) headLength = Util.clamp(num, 2.0, 40.0)
       else if (key === "segments" && isFinite(num)) segments = Math.round(Util.clamp(num, 16, 96))
-      else if (key === "color" && /^(0[xX][0-9a-fA-F]{6}|#[0-9a-fA-F]{6})$/.test(val)) customColor = val
-      else if (key === "secondary_color" && /^(0[xX][0-9a-fA-F]{6}|#[0-9a-fA-F]{6})$/.test(val)) customSecondaryColor = val
-      else if (key === "head_color" && /^(0[xX][0-9a-fA-F]{6}|#[0-9a-fA-F]{6})$/.test(val)) customHeadColor = val
+      else if (key === "color" && /^(0[xX][0-9a-fA-F]{6}|#[0-9a-fA-F]{6})$/.test(val)) {
+        customColor = val
+        var hex = val.replace(/^0x/i, "#")
+        var rgb = hexToRgb(hex)
+        var hsl = rgbToHsl(rgb.r, rgb.g, rgb.b)
+        currentHue = Math.round(hsl.h * 10) / 10
+        currentColor = hex
+      }
+      else if (key === "secondary_color" && /^(0[xX][0-9a-fA-F]{6}|#[0-9a-fA-F]{6})$/.test(val)) {
+        customSecondaryColor = val
+        currentSecondaryColor = val.replace(/^0x/i, "#")
+      }
+      else if (key === "head_color" && /^(0[xX][0-9a-fA-F]{6}|#[0-9a-fA-F]{6})$/.test(val)) {
+        customHeadColor = val
+        currentHeadColor = val.replace(/^0x/i, "#")
+      }
     }
   }
 
@@ -265,7 +502,7 @@ Panel {
     saveConfig()
   }
 
-  function applyPreset(preset) {
+  function applyMotionPreset(preset) {
     lapSeconds = preset.lap
     glowRadius = preset.glowRadius
     glowIntensity = preset.glowIntensity
@@ -306,7 +543,7 @@ Panel {
       if (!root._suppressFileReload) reload()
     }
     onLoadFailed: {
-      // No user config yet; keep compiled defaults.
+      // Keep compiled defaults
     }
   }
 
@@ -348,6 +585,17 @@ Panel {
     }
   }
 
+  Process {
+    id: applyProc
+    onExited: {
+      if (root._pendingApplyHex !== "") {
+        var next = root._pendingApplyHex
+        root._pendingApplyHex = ""
+        root.dispatchThemeApply(next)
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ bar button
   BarIconButton {
     id: button
@@ -355,13 +603,13 @@ Panel {
     bar: root.bar
     active: root.opened
     tooltipText: root.sparkEnabled
-      ? ("Gridline Spark (" + root.variantLabel + ") · Right-click to mute")
-      : ("Gridline Spark (Muted) · Right-click to enable")
+      ? ("Gridline Control Center (" + root.variantLabel + ") · Right-click to mute Spark")
+      : ("Gridline Control Center (Spark Muted) · Right-click to enable")
     iconComponent: Component {
       SparkIcon {
         iconSize: button.visualIconSize
         frameColor: root.barForeground
-        accentColor: Commons.Color.accent
+        accentColor: root.currentColor
         sparkActive: root.sparkEnabled
       }
     }
@@ -379,8 +627,8 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(340))
-    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(520))
+    contentWidth: panel.fittedContentWidth(Style.space(390))
+    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(540))
 
     content: PanelKeyCatcher {
       id: keyCatcher
@@ -388,7 +636,7 @@ Panel {
       anchors.fill: parent
       onCloseRequested: root.close()
       onTabRequested: function(direction) {
-        root.activeTab = (root.activeTab + direction + 3) % 3
+        root.activeTab = (root.activeTab + direction + 4) % 4
       }
 
       Column {
@@ -411,39 +659,18 @@ Panel {
               anchors.verticalCenter: parent.verticalCenter
               iconSize: Style.space(18)
               frameColor: Commons.Color.popups.text
-              accentColor: Commons.Color.accent
+              accentColor: root.currentColor
               sparkActive: root.sparkEnabled
             }
 
             Text {
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
-              text: "Gridline Spark"
+              text: "Gridline Control Center"
               font.family: root.bar ? root.bar.fontFamily : Style.font.family
               font.pixelSize: Style.font.subtitle
               font.bold: true
               color: Commons.Color.popups.text
-            }
-
-            Rectangle {
-              anchors.verticalCenter: parent.verticalCenter
-              radius: Style.cornerRadius > 0 ? Math.min(Style.cornerRadius, Style.space(4)) : 0
-              color: Util.alpha(Commons.Color.accent, 0.16)
-              border.width: 1
-              border.color: Util.alpha(Commons.Color.accent, 0.42)
-              implicitWidth: variantText.implicitWidth + Style.space(10)
-              implicitHeight: variantText.implicitHeight + Style.space(4)
-
-              Text {
-                id: variantText
-                anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: root.variantLabel
-                font.family: root.bar ? root.bar.fontFamily : Style.font.family
-                font.pixelSize: Style.font.caption
-                font.bold: true
-                color: Commons.Color.accent
-              }
             }
           }
 
@@ -463,7 +690,7 @@ Panel {
               horizontalPadding: Style.space(7)
               verticalPadding: Style.space(3)
               foreground: Commons.Color.popups.text
-              accent: Commons.Color.accent
+              accent: root.currentColor
               onClicked: root.resetToDefaults()
             }
 
@@ -473,33 +700,34 @@ Panel {
               trackHeight: Style.space(18)
               cursorPad: Style.space(3)
               foreground: Commons.Color.popups.text
-              accent: Commons.Color.accent
+              accent: root.currentColor
               onToggled: root.toggleSpark()
             }
           }
         }
 
-        // ---- Quick Presets Row ----
+        // ---- 4-Tab Bar ----
         Row {
-          id: presetRow
+          id: tabRow
           width: parent.width
-          spacing: Style.space(6)
+          spacing: Style.space(5)
 
           Repeater {
-            model: root._presets
+            model: ["Color", "Motion", "Glow", "Comet"]
             delegate: Button {
-              required property var modelData
-              width: (presetRow.width - presetRow.spacing * 3) / 4
-              text: modelData.label
+              required property string modelData
+              required property int index
+              width: (tabRow.width - tabRow.spacing * 3) / 4
+              text: modelData
+              selected: root.activeTab === index
               bordered: true
-              selected: root.sparkEnabled && root.presetMatches(modelData)
               fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
               fontSize: Style.font.bodySmall
               horizontalPadding: Style.space(4)
               verticalPadding: Style.space(5)
               foreground: Commons.Color.popups.text
-              accent: Commons.Color.accent
-              onClicked: root.applyPreset(modelData)
+              accent: root.currentColor
+              onClicked: root.activeTab = index
             }
           }
         }
@@ -509,40 +737,203 @@ Panel {
           foreground: Commons.Color.popups.text
         }
 
-        // ---- 3-Tab Bar ----
-        Row {
-          id: tabRow
+        // ================================================================
+        // Tab 0: Color & Palette
+        // ================================================================
+        Column {
+          visible: root.activeTab === 0
           width: parent.width
-          spacing: Style.space(6)
+          spacing: Style.space(10)
 
-          Repeater {
-            model: ["Motion", "Glow", "Comet"]
-            delegate: Button {
-              required property string modelData
-              required property int index
-              width: (tabRow.width - tabRow.spacing * 2) / 3
-              text: modelData
-              selected: root.activeTab === index
-              bordered: true
-              fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
-              fontSize: Style.font.bodySmall
-              horizontalPadding: Style.space(6)
-              verticalPadding: Style.space(5)
-              foreground: Commons.Color.popups.text
-              accent: Commons.Color.accent
-              onClicked: root.activeTab = index
+          // Presets Row
+          Item {
+            width: parent.width
+            implicitHeight: presetLabel.implicitHeight + presetRow.implicitHeight + Style.space(4)
+
+            Text {
+              id: presetLabel
+              anchors.top: parent.top
+              anchors.left: parent.left
+              textFormat: Text.PlainText
+              text: "Presets"
+              font.family: root.bar ? root.bar.fontFamily : Style.font.family
+              font.pixelSize: Style.font.bodySmall
+              color: Commons.Color.popups.text
+              opacity: 0.88
+            }
+
+            Row {
+              id: presetRow
+              anchors.top: presetLabel.bottom
+              anchors.topMargin: Style.space(4)
+              anchors.left: parent.left
+              anchors.right: parent.right
+              spacing: Style.space(4)
+
+              Repeater {
+                model: root.colorPresets
+                delegate: Button {
+                  required property var modelData
+                  width: (presetRow.width - presetRow.spacing * 4) / 5
+                  text: modelData.short
+                  bordered: true
+                  selected: root.currentColor.toLowerCase() === modelData.hex.toLowerCase()
+                  fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                  fontSize: Style.font.caption
+                  horizontalPadding: Style.space(2)
+                  verticalPadding: Style.space(4)
+                  foreground: Commons.Color.popups.text
+                  accent: modelData.hex
+                  onClicked: root.applyColorPreset(modelData)
+                }
+              }
+            }
+          }
+
+          PanelSeparator {
+            width: parent.width
+            foreground: Commons.Color.popups.text
+          }
+
+          // Real-time Spectrum Slider
+          SpectrumSlider {
+            bar: root.bar
+            label: "Hue Spectrum"
+            hue: root.currentHue
+            activeColor: root.currentColor
+            onHueEdited: function(h) {
+              root.setLiveHue(h)
+            }
+            onHueCommitted: function(h) {
+              root.setLiveHue(h)
+              root.commitColor(root.currentColor)
+            }
+          }
+
+          PanelSeparator {
+            width: parent.width
+            foreground: Commons.Color.popups.text
+          }
+
+          // Custom Hex Input Row
+          Item {
+            width: parent.width
+            implicitHeight: Math.max(hexLabel.implicitHeight, hexInputRow.implicitHeight)
+
+            Text {
+              id: hexLabel
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: "Custom Hex"
+              font.family: root.bar ? root.bar.fontFamily : Style.font.family
+              font.pixelSize: Style.font.bodySmall
+              color: Commons.Color.popups.text
+              opacity: 0.88
+            }
+
+            Row {
+              id: hexInputRow
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(6)
+
+              Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.space(22)
+                height: Style.space(22)
+                radius: Style.space(11)
+                color: root.currentColor
+                border.width: 1
+                border.color: "#ffffff"
+              }
+
+              TextField {
+                id: hexField
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.space(90)
+                text: root.currentColor.toUpperCase()
+                font.family: root.bar ? root.bar.fontFamily : Style.font.family
+                font.pixelSize: Style.font.bodySmall
+                horizontalPadding: Style.space(6)
+                verticalPadding: Style.space(3)
+                foreground: Commons.Color.popups.text
+                accent: root.currentColor
+
+                function submitHex() {
+                  var cleaned = String(text || "").trim()
+                  if (/^#?[0-9a-fA-F]{6}$/.test(cleaned)) {
+                    var normalized = (cleaned.startsWith("#") ? cleaned : ("#" + cleaned)).toLowerCase()
+                    if (normalized !== root.currentColor.toLowerCase()) {
+                      root.commitColor(normalized)
+                    }
+                    text = normalized.toUpperCase()
+                  } else {
+                    text = root.currentColor.toUpperCase()
+                  }
+                }
+
+                Connections {
+                  target: root
+                  function onCurrentColorChanged() {
+                    if (!hexField.activeFocus) {
+                      hexField.text = root.currentColor.toUpperCase()
+                    }
+                  }
+                }
+
+                onAccepted: {
+                  submitHex()
+                  focus = false
+                }
+
+                onEditingFinished: submitHex()
+              }
             }
           }
         }
 
-        // ---- Tab 0: Motion ----
+        // ================================================================
+        // Tab 1: Motion
+        // ================================================================
         Column {
-          visible: root.activeTab === 0
+          visible: root.activeTab === 1
           width: parent.width
           spacing: Style.space(9)
 
+          // Quick Motion Presets Row
+          Row {
+            id: motionPresetRow
+            width: parent.width
+            spacing: Style.space(6)
+
+            Repeater {
+              model: root.motionPresets
+              delegate: Button {
+                required property var modelData
+                width: (motionPresetRow.width - motionPresetRow.spacing * 3) / 4
+                text: modelData.label
+                bordered: true
+                selected: root.sparkEnabled && root.motionPresetMatches(modelData)
+                fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+                fontSize: Style.font.bodySmall
+                horizontalPadding: Style.space(4)
+                verticalPadding: Style.space(4)
+                foreground: Commons.Color.popups.text
+                accent: root.currentColor
+                onClicked: root.applyMotionPreset(modelData)
+              }
+            }
+          }
+
+          PanelSeparator {
+            width: parent.width
+            foreground: Commons.Color.popups.text
+          }
+
           SliderRow {
             bar: root.bar
+            accentColor: root.currentColor
             label: "Speed"
             valueText: root.lapSeconds.toFixed(1) + "s / lap"
             value: root.lapSeconds
@@ -588,7 +979,7 @@ Panel {
                   horizontalPadding: Style.space(9)
                   verticalPadding: Style.space(3)
                   foreground: Commons.Color.popups.text
-                  accent: Commons.Color.accent
+                  accent: root.currentColor
                   onClicked: { root.sparkCount = modelData; root.saveConfig() }
                 }
               }
@@ -627,7 +1018,7 @@ Panel {
                 horizontalPadding: Style.space(9)
                 verticalPadding: Style.space(3)
                 foreground: Commons.Color.popups.text
-                accent: Commons.Color.accent
+                accent: root.currentColor
                 onClicked: { root.direction = 1; root.saveConfig() }
               }
 
@@ -640,7 +1031,7 @@ Panel {
                 horizontalPadding: Style.space(9)
                 verticalPadding: Style.space(3)
                 foreground: Commons.Color.popups.text
-                accent: Commons.Color.accent
+                accent: root.currentColor
                 onClicked: { root.direction = -1; root.saveConfig() }
               }
             }
@@ -681,7 +1072,7 @@ Panel {
                   horizontalPadding: Style.space(9)
                   verticalPadding: Style.space(3)
                   foreground: Commons.Color.popups.text
-                  accent: Commons.Color.accent
+                  accent: root.currentColor
                   onClicked: { root.fps = modelData; root.saveConfig() }
                 }
               }
@@ -718,7 +1109,7 @@ Panel {
               trackHeight: Style.space(18)
               cursorPad: Style.space(3)
               foreground: Commons.Color.popups.text
-              accent: Commons.Color.accent
+              accent: root.currentColor
               onToggled: { root.activeOnly = !root.activeOnly; root.saveConfig() }
             }
           }
@@ -726,6 +1117,7 @@ Panel {
           SliderRow {
             visible: !root.activeOnly
             bar: root.bar
+            accentColor: root.currentColor
             label: "Inactive opacity"
             valueText: Math.round(root.inactiveOpacity * 100) + "%"
             value: root.inactiveOpacity
@@ -761,15 +1153,17 @@ Panel {
               trackHeight: Style.space(18)
               cursorPad: Style.space(3)
               foreground: Commons.Color.popups.text
-              accent: Commons.Color.accent
+              accent: root.currentColor
               onToggled: { root.hideFullscreen = !root.hideFullscreen; root.saveConfig() }
             }
           }
         }
 
-        // ---- Tab 1: Glow ----
+        // ================================================================
+        // Tab 2: Glow
+        // ================================================================
         Column {
-          visible: root.activeTab === 1
+          visible: root.activeTab === 2
           width: parent.width
           spacing: Style.space(9)
 
@@ -797,7 +1191,7 @@ Panel {
               trackHeight: Style.space(18)
               cursorPad: Style.space(3)
               foreground: Commons.Color.popups.text
-              accent: Commons.Color.accent
+              accent: root.currentColor
               onToggled: { root.glowEnabled = !root.glowEnabled; root.saveConfig() }
             }
           }
@@ -810,6 +1204,7 @@ Panel {
 
             SliderRow {
               bar: root.bar
+              accentColor: root.currentColor
               label: "Glow drop"
               valueText: Math.round(root.glowRadius) + " px"
               value: root.glowRadius
@@ -823,6 +1218,7 @@ Panel {
 
             SliderRow {
               bar: root.bar
+              accentColor: root.currentColor
               label: "Glow intensity"
               valueText: Math.round(root.glowIntensity * 100) + "%"
               value: root.glowIntensity
@@ -835,6 +1231,7 @@ Panel {
 
             SliderRow {
               bar: root.bar
+              accentColor: root.currentColor
               label: "Glow span"
               valueText: Math.round(root.glowLength * 100) + "%"
               value: root.glowLength
@@ -880,7 +1277,7 @@ Panel {
                     horizontalPadding: Style.space(7)
                     verticalPadding: Style.space(3)
                     foreground: Commons.Color.popups.text
-                    accent: Commons.Color.accent
+                    accent: root.currentColor
                     onClicked: { root.glowLayers = modelData; root.saveConfig() }
                   }
                 }
@@ -889,14 +1286,17 @@ Panel {
           }
         }
 
-        // ---- Tab 2: Comet ----
+        // ================================================================
+        // Tab 3: Comet
+        // ================================================================
         Column {
-          visible: root.activeTab === 2
+          visible: root.activeTab === 3
           width: parent.width
           spacing: Style.space(9)
 
           SliderRow {
             bar: root.bar
+            accentColor: root.currentColor
             label: "Brightness"
             valueText: Math.round(root.sparkOpacity * 100) + "%"
             value: root.sparkOpacity
@@ -917,6 +1317,7 @@ Panel {
 
           SliderRow {
             bar: root.bar
+            accentColor: root.currentColor
             label: "Tail length"
             valueText: Math.round(root.tailFraction * 100) + "%"
             value: root.tailFraction
@@ -929,6 +1330,7 @@ Panel {
 
           SliderRow {
             bar: root.bar
+            accentColor: root.currentColor
             label: "Tail drop-off"
             valueText: root.tailFalloff.toFixed(2)
             value: root.tailFalloff
@@ -941,6 +1343,7 @@ Panel {
 
           SliderRow {
             bar: root.bar
+            accentColor: root.currentColor
             label: "Head size"
             valueText: Math.round(root.headLength) + " px"
             value: root.headLength
@@ -954,6 +1357,7 @@ Panel {
 
           SliderRow {
             bar: root.bar
+            accentColor: root.currentColor
             label: "Smoothness"
             valueText: root.segments + " seg"
             value: root.segments

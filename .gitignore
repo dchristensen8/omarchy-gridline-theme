@@ -4,6 +4,8 @@
 *.d
 *.a
 *.out
+plugin/*.so
+plugin/*.o
 
 # OS & editor files
 .DS_Store
@@ -17,4 +19,9 @@ Thumbs.db
 
 # Python cache
 __pycache__/
-*.py[cod]
+*.pyc
+*.pyo
+*.pyd
+
+# Local runtime directories
+backgrounds-master/
